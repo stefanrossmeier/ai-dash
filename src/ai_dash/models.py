@@ -70,6 +70,7 @@ class Settings(Model):
     ranking_batch_size: int = Field(default=150, ge=1, le=250)
     ranking_excerpt_chars: int = Field(default=1200, ge=200, le=3000)
     ranking_alias: str = "rank-cheap"
+    ranking_policy: Literal["ai-impact-v2", "research-discovery-v1"] = "ai-impact-v2"
     # Optional per-report ranking prompt filename, resolved next to the default
     # editorial prompt. Lets a report replace the blog-calibrated prompt
     # wholesale instead of only appending focus text.
@@ -246,5 +247,7 @@ class Artifact(Model):
     coverage: list[Coverage]
     traces: list[dict]
     stats: dict[str, int]
+    review_items: list[Item] = []
+    selection_policy: dict = {}
     selection_log: list[dict] = []
     health_warnings: list[str] = []

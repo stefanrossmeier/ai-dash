@@ -169,3 +169,19 @@ audit data fails the check instead of pretending the store is healthy. Health
 monitors should evaluate the latest delivery per report (`reports`), alongside
 Windmill's latest completed flow results, rather than treating all historical
 `outbox`/`unresolved` totals as a delivery backlog. Reports never read this projection.
+
+### Investigate why a story was selected or rejected
+
+Open `reviews/REPORT/latest.md` in the private data repository; follow its JSON link
+for scores, failed gates, model rationale, exact evidence, prompt and effective
+policy. Immutable reviews use the run ID; preview reviews are under `previews/`.
+For an older report without generated review files, run:
+
+```sh
+docker exec ai-dash-windmill_worker_aidash-1 /opt/ai-dash/.venv/bin/ai-dash \
+  review --report research_oss --run-id RUN_ID --format markdown
+```
+
+This inspects an existing artifact without source requests, inference or delivery.
+Use `status` for delivery acknowledgements. Future research ranking uses the
+research-discovery policy; do not infer a new release date from repository activity.

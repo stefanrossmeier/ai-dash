@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 from pydantic import Field, field_validator
 
+from ai_dash.audit import render_review, selection_review
 from ai_dash.models import Artifact, Model
 
 
@@ -56,13 +57,12 @@ def exclusive(data_dir: Path):
         yield
 
 
-def write_json(path: Path, value: dict, *, immutable: bool = False):
+def write_text(path: Path, payload: str, *, immutable: bool = False):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = path.with_suffix(".tmp")
     target = path if immutable else temporary
     with target.open("x" if immutable else "w", encoding="utf-8") as stream:
-        json.dump(value, stream, indent=2, ensure_ascii=False)
-        stream.write("\n")
+        stream.write(payload)
         stream.flush()
         os.fsync(stream.fileno())
     if not immutable:
@@ -72,6 +72,10 @@ def write_json(path: Path, value: dict, *, immutable: bool = False):
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
+
+
+def write_json(path: Path, value: dict, *, immutable: bool = False):
+    write_text(path, json.dumps(value, indent=2, ensure_ascii=False) + "\n", immutable=immutable)
 
 
 class Store:
@@ -146,7 +150,7 @@ class Store:
         # Stage only generated audit namespaces; never secrets or coordination locks.
         paths = [
             name
-            for name in ("artifacts", "deliveries", "collections", "previews")
+            for name in ("artifacts", "deliveries", "collections", "previews", "reviews")
             if (self.root / name).exists()
         ]
         if paths:
@@ -176,9 +180,26 @@ class Store:
             },
             immutable=True,
         )
+        self.persist_review(artifact)
         self.active_run = artifact.run_id
         # A remote push must succeed before the first Telegram send.
         self.sync(f"data: persist {artifact.report_id} {artifact.run_id}")
+        return path
+
+    def persist_review(self, artifact: Artifact, *, kind: str = "report") -> Path:
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", artifact.report_id):
+            raise ValueError("invalid report ID")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", artifact.run_id):
+            raise ValueError("invalid run ID")
+        folder = self.root / "reviews" / artifact.report_id
+        if kind == "preview":
+            folder = folder / "previews"
+        review = selection_review(artifact, kind=kind)
+        path = folder / f"{artifact.run_id}.json"
+        write_json(path, review, immutable=True)
+        write_text(path.with_suffix(".md"), render_review(review), immutable=True)
+        write_json(folder / "latest.json", review)
+        write_text(folder / "latest.md", render_review(review))
         return path
 
     def records(self) -> list[tuple[Path, dict]]:

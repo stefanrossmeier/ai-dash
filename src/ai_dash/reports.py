@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import Field, model_validator
@@ -33,6 +34,8 @@ class Report(Model):
     min_tier: int | None = Field(default=None, ge=1, le=5)
     reject_routine_updates: bool | None = None
     ranking_prompt: str | None = None
+    ranking_policy: Literal["ai-impact-v2", "research-discovery-v1"] = "ai-impact-v2"
+    ranking_excerpt_chars: int | None = Field(default=None, ge=200, le=3000)
 
 
 class Reports(Model):
@@ -90,6 +93,7 @@ def select_report(
         x_enabled=report.x_only,
         send_empty=report.send_empty,
         no_llm=report.no_llm,
+        ranking_policy=report.ranking_policy,
         freshness_hours=freshness_for_slots(report.slots, settings.timezone, now),
     )
     if report.min_score is not None:
@@ -100,6 +104,8 @@ def select_report(
             data[gate] = value
     if report.reject_routine_updates is not None:
         data["reject_routine_updates"] = report.reject_routine_updates
+    if report.ranking_excerpt_chars is not None:
+        data["ranking_excerpt_chars"] = report.ranking_excerpt_chars
     if report.ranking_prompt is not None:
         data["ranking_prompt"] = report.ranking_prompt
     return Settings.model_validate(data)

@@ -105,3 +105,21 @@ source completeness, factual accuracy or a Telegram client notification.
 Private ledgers, channel identifiers, delivery history, raw operational evidence
 and credentials belong outside published source. Never delete accounting state to
 regain allowance. Licensed under [Apache 2.0](LICENSE).
+
+## Inspect editorial decisions
+
+Every new report writes a browsable `reviews/<report>/latest.md` and an immutable
+`reviews/<report>/<run-id>.md` to the private backing repository. They list selected
+and unselected candidates, scores, model reasons, failed gates, duplicates, evidence
+failures and story/paper caps. The matching JSON includes exact model inputs,
+individual dimensions, prompt text/hash and the effective thresholds. Preview
+reviews are separate under `reviews/<report>/previews/`.
+
+```sh
+ai-dash review --report research_oss --format markdown
+ai-dash review --report research_oss --run-id RUN_ID --format json
+```
+
+Inspection is read-only. These reviews never influence future selection or timing.
+Research & Open Source uses its own discovery policy: practical usefulness and
+supported specialist findings can qualify without a broad-impact/new-release claim.

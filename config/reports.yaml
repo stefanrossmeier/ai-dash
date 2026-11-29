@@ -47,13 +47,23 @@ reports:
   - '15:30'
   max_stories: 12
   max_paper_stories: 6
-  focus: Research papers, open models, GitHub releases, datasets, local inference
-    and community engineering discoveries. Distinguish a repository creation or paper
-    submission from a validated model release. Keep practical engineering relevance
-    high. Require material impact beyond routine maintenance or minor tool features;
-    do not fill the report with patch notes or small benchmark deltas.
+  focus: >-
+    Practical AI research and open-source discoveries: useful tools, open models,
+    agent workflows, datasets, reproducible experiments and substantive engineering
+    findings. Explain what the reader can try or learn and preserve limitations.
+    Recently active repositories can qualify as discoveries without claiming a new
+    release. Exclude empty promotion, routine maintenance and unrelated projects.
   max_per_source: 100
-  min_score: 60
+  ranking_policy: research-discovery-v1
+  ranking_prompt: research-editorial.md
+  ranking_excerpt_chars: 2400
+  min_score: 50
+  min_impact: 25
+  min_breadth: 15
+  min_novelty: 15
+  min_quality: 35
+  min_tier: 2
+
 - id: x_major
   title: X — AI Voices
   source_ids:

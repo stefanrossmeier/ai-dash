@@ -13,7 +13,15 @@ from ai_dash.gateway import Gateway, GatewayInputLimitError
 from ai_dash.models import ImpactDecision, Item, Settings, Story
 
 
-def selection_score(decision: ImpactDecision) -> float:
+def selection_score(decision: ImpactDecision, settings: Settings | None = None) -> float:
+    if settings and settings.ranking_policy == "research-discovery-v1":
+        return round(
+            0.50 * decision.rank_score
+            + 0.20 * decision.impact
+            + 0.10 * decision.novelty
+            + 0.20 * decision.quality,
+            4,
+        )
     impact, breadth = decision.impact, decision.breadth
     core = 2 * impact * breadth / (impact + breadth) if impact + breadth else 0
     return round(
@@ -34,7 +42,7 @@ def rejection_reasons(decision: ImpactDecision, settings: Settings) -> list[str]
         "narrow_breadth": decision.breadth < settings.min_breadth,
         "low_novelty": decision.novelty < settings.min_novelty,
         "weak_evidence": decision.quality < settings.min_quality,
-        "below_threshold": selection_score(decision) < settings.min_score,
+        "below_threshold": selection_score(decision, settings) < settings.min_score,
     }
     return [reason for reason, rejected in checks.items() if rejected]
 
@@ -140,7 +148,7 @@ def evaluate(
             raise ValueError("ranking omitted or returned unknown candidate slots")
         for slot, item in by_slot.items():
             decision = ImpactDecision.model_validate(raw[slot])
-            score = selection_score(decision)
+            score = selection_score(decision, settings)
             rejected = rejection_reasons(decision, settings)
             audit.append(
                 {
@@ -150,7 +158,8 @@ def evaluate(
                     "score": score,
                     "status": "rejected" if rejected else "qualified",
                     "rejection_reasons": rejected,
-                    "policy": "ai-impact-v2",
+                    "policy": settings.ranking_policy,
+                    "model_input": candidates[list(by_slot).index(slot)],
                 }
             )
             if not rejected:
@@ -176,10 +185,17 @@ def summarize(stories: list[Story], settings: Settings, gateway: Gateway) -> lis
                 {
                     "role": "system",
                     "content": (
-                        "Summarize each supplied news item in English, 35–65 words. "
-                        "Explain the material change and why it matters beyond "
-                        "a small maintenance update. "
-                        "Use only supplied evidence; preserve uncertainty and attribute claims. "
+                        (
+                            "Summarize each research/discovery item in English, 35–65 words. "
+                            "Explain its concrete capability, useful workflow, and limitations. "
+                            "A repository_update is a recently active resource, not proof of a new "
+                            "release or new feature. Attribute author-reported results and claims. "
+                            if settings.ranking_policy == "research-discovery-v1"
+                            else "Summarize each supplied news item in English, 35–65 words. "
+                            "Explain the material change and why it matters beyond "
+                            "a small maintenance update. "
+                        )
+                        + "Use only supplied evidence; preserve uncertainty and attribute claims. "
                         "Do not invent significance or claim independent validation. "
                         "For community submissions, distinguish what a post claims or discusses "
                         "from established facts. Clearly label rumors, predictions and "

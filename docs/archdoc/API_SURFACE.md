@@ -145,3 +145,26 @@ audit data fails the check instead of pretending the store is healthy. Health
 monitors should evaluate the latest delivery per report (`reports`), alongside
 Windmill's latest completed flow results, rather than treating all historical
 `outbox`/`unresolved` totals as a delivery backlog. Reports never read this projection.
+
+### Selection reviews
+
+`review --report ID [--run-id RUN_ID] [--format json|markdown]` projects the latest
+matching immutable report artifact without Git/network calls, credentials, state
+writes or the writer lock. `--output` can export the projection. New report artifacts
+include `review_items` (window-eligible candidates before hydration) and
+`selection_policy` (policy ID, exact prompt/hash, effective thresholds and weights).
+Ranking events include their exact `model_input` and rationale. Legacy artifacts
+remain readable; unavailable provenance is explicitly labeled as not recorded.
+
+`ranking_policy` selects `ai-impact-v2` (default) or `research-discovery-v1`.
+`ranking_excerpt_chars` can be overridden per report. Research uses 50% reading
+priority, 20% practical impact, 10% novelty, and 20% evidence quality, with independent
+configured floors and the existing duplicate/paper/story caps. Other reports retain
+their previous policy. GitHub hydration prefers README content over page chrome.
+
+`reviews/ID/RUN.md` and `.json`, plus `latest` copies, are committed and pushed with
+the artifact before delivery. Previews use `reviews/ID/previews/` and cannot replace
+a report's latest review. Reviews distinguish final selection from policy rejection,
+evidence/date failures, duplicate events, paper caps and story caps. Each considered
+unique in-window candidate appears once; raw source collections remain in
+`collections/`. A selection review does not establish Telegram delivery.

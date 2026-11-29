@@ -78,7 +78,9 @@ def article_evidence(html: str) -> tuple[str, object]:
             continue
     # Some publishers use <article> for only a header and .prose for the body.
     bodies = soup.select(".prose, .blog-content, #blog-content")
-    roots = bodies or soup.select("article, main, [role=main]")
+    # GitHub main contains repository chrome; the README article is the evidence.
+    readmes = soup.select("article.markdown-body, #readme .markdown-body")
+    roots = readmes or bodies or soup.select("article, main, [role=main]")
     # Never turn a navigation-only or subscription page into article evidence.
     text = max((excerpt(str(root)) for root in roots), key=len, default="")
     if structured_text:

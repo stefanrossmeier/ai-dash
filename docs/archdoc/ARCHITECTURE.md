@@ -166,3 +166,20 @@ level objective, systematic real-news ranking evaluation, a separate operator
 alert route and an end-to-end restore drill. **Unresolved:** image advisory backlog,
 non-root execution validation and upstream derived-image terms; see
 [publication review](../PUBLICATION.md). Offline tests do not close those gaps.
+
+### Research discovery and inspection
+
+Research & Open Source has a dedicated discovery prompt and scoring policy. It
+admits concrete useful specialist tools, model cards, experiments and engineering
+findings without treating global impact or a verified new launch as prerequisites.
+Repository activity remains labeled `repository_update`; author-reported benchmarks
+remain attributed. Routine maintenance and empty/unsupported claims still face gates.
+All report inputs continue to come from current sources and config.
+
+GitHub evidence extraction prefers the README article rather than the larger page
+container. The model's actual excerpts and decisions are retained with policy
+provenance. `audit.py` builds an operator review of every considered unique item,
+including hydration failures and post-ranking exclusions. Storage publishes JSON
+and Markdown reviews to the private Git sink before delivery. Report generation
+never reads these projections; operator `review` is read-only and supports legacy
+artifacts with explicit missing provenance.

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+from ai_dash.audit import selection_policy
 from ai_dash.content import hydrate
 from ai_dash.delivery import Telegram, flush
 from ai_dash.gateway import Gateway
@@ -30,12 +31,15 @@ def build(
         prompt = prompt.parent / settings.ranking_prompt
     raw, coverage = collect(settings, gateway, now, no_x=no_x)
     selection_log = []
+    review_items = deduplicate(raw, start, now)
+    policy = selection_policy(settings, prompt)
     if checkpoint is not None:
         temporary = checkpoint.with_suffix(".tmp")
         temporary.write_text(
             json.dumps(
                 {
                     "created_at": now.isoformat(),
+                    "selection_policy": policy,
                     "items": [i.model_dump(mode="json") for i in raw],
                     "coverage": [c.model_dump(mode="json") for c in coverage],
                     "traces": [] if settings.no_llm else gateway.traces,
@@ -57,11 +61,25 @@ def build(
         ]
         traces = []
     else:
-        candidates = deduplicate(raw, start, now)
+        candidates = review_items
         candidates, hydration_log = hydrate(candidates, settings)
         selection_log.extend(hydration_log)
+        hydrated_items = candidates
         # Linked articles must pass the window again using their verified publisher dates.
         candidates = deduplicate(candidates, start, now)
+        retained = {i.id for i in candidates}
+        selection_log.extend(
+            {
+                "stage": "window",
+                "id": i.id,
+                "status": "outside_window"
+                if not start <= i.published_at < now
+                else "duplicate_after_hydration",
+            }
+            for i in hydrated_items
+            if i.id not in retained
+        )
+        review_items = list({i.id: i for i in [*review_items, *hydrated_items]}.values())
         evidence = [i for i in candidates if len(i.text.strip()) >= 80]
         selection_log.extend(
             {"stage": "evidence", "id": i.id, "status": "insufficient_evidence"}
@@ -75,6 +93,7 @@ def build(
                 data = json.loads(checkpoint.read_text())
                 data.update(
                     selection_log=selection_log,
+                    review_items=[i.model_dump(mode="json") for i in review_items],
                     candidates=[i.model_dump(mode="json") for i in candidates],
                     traces=gateway.traces,
                 )
@@ -136,6 +155,8 @@ def build(
         coverage=coverage,
         traces=traces,
         stats=stats,
+        review_items=review_items,
+        selection_policy=policy,
         selection_log=selection_log,
         health_warnings=warnings,
     )
@@ -176,6 +197,9 @@ def run(
             return {
                 "run_id": artifact.run_id,
                 "artifact_path": str(path),
+                "review_path": str(
+                    data_dir / "reviews" / settings.report_id / f"{artifact.run_id}.md"
+                ),
                 "messages_sent": sent,
                 "messages_resumed": 0,
                 "messages_discarded": 0,

@@ -8,6 +8,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ai_dash.audit import inspect_review, render_review
 from ai_dash.delivery import Telegram
 from ai_dash.gateway import Gateway
 from ai_dash.models import load_settings
@@ -38,6 +39,7 @@ def main() -> int:
             "preview",
             "run",
             "status",
+            "review",
             "check-telegram",
             "resolve-delivery",
         ],
@@ -61,6 +63,7 @@ def main() -> int:
     )
     parser.add_argument("--output", type=Path, help="Write collection/preview JSON to this file")
     parser.add_argument("--storage-config", type=Path)
+    parser.add_argument("--format", choices=["json", "markdown"], default="json")
     parser.add_argument("--run-id")
     parser.add_argument("--part", type=int)
     parser.add_argument("--resolution", choices=["sent", "pending"])
@@ -74,6 +77,8 @@ def main() -> int:
             result = Telegram(secret("AI_DASH_TELEGRAM_TOKEN")).check(
                 secret("AI_DASH_TELEGRAM_CHAT_ID")
             )
+        elif args.command == "review":
+            result = inspect_review(args.data_dir, args.report, args.run_id)
         elif args.command == "status":
             result = inspect_status(args.data_dir)
         elif args.command == "resolve-delivery":
@@ -156,6 +161,7 @@ def main() -> int:
                                 checkpoint=args.data_dir / "collections" / filename,
                             )
                             result = artifact.model_dump(mode="json")
+                            store.persist_review(artifact, kind="preview")
                             folder = "previews"
                             for message in render(artifact, settings.timezone):
                                 print(message, file=sys.stderr)
@@ -163,7 +169,11 @@ def main() -> int:
                     finally:
                         store.sync(f"data: persist {args.command} {args.report}")
                         store.close()
-        payload = json.dumps(result, indent=2, ensure_ascii=False)
+        payload = (
+            render_review(result)
+            if args.command == "review" and args.format == "markdown"
+            else json.dumps(result, indent=2, ensure_ascii=False)
+        )
         if args.output:
             args.output.write_text(payload + "\n")
             print(json.dumps({"output": str(args.output)}))
