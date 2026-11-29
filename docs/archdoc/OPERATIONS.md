@@ -1,11 +1,11 @@
 # AI Dash operations
 
-- Review Scope: delta — published history, provenance and evidence-link refresh
+- Review Scope: delta — Git audit storage and history-independent reports
 - Doc Status: MAINTAINED
-- Last Updated: 2026-11-25T17:49:49Z
-- Updated By: agent using [ai-craftkit archdoc](https://github.com/stefanrossmeier/ai-craftkit/blob/ad6f29457e2a1fa43300f34a8f44691251f9c2a2/skills/archdoc/SKILL.md)
-- Source Repository: [ai-dash tree](https://github.com/stefanrossmeier/ai-dash/tree/f5fd37128a569a908f31f21e2ae07047ea25b4cf)
-- Source Revision: [f5fd37128a569a908f31f21e2ae07047ea25b4cf](https://github.com/stefanrossmeier/ai-dash/commit/f5fd37128a569a908f31f21e2ae07047ea25b4cf)
+- Last Updated: 2026-11-29
+- Updated By: Codex
+- Source Repository: [ai-dash tree](https://github.com/stefanrossmeier/ai-dash/tree/ae485a3acac1729a8d1483d789202c7c55c91d2c)
+- Source Revision: [ae485a3acac1729a8d1483d789202c7c55c91d2c](https://github.com/stefanrossmeier/ai-dash/commit/ae485a3acac1729a8d1483d789202c7c55c91d2c)
 - Source Basis: runtime/Compose configuration, deploy/register/smoke scripts, CLI, persistence, cadence and failure regressions.
 
 Unless marked otherwise, implementation descriptions below are **verified** against
@@ -63,9 +63,9 @@ Schedule edits belong in report config followed by workflow regeneration.
 `validate` and the offline gate need no service; `collect` needs source networking;
 model-backed `preview` needs authenticated inference; `run` additionally needs
 private state and Telegram. Windmill supplies run identity for scheduled jobs.
-Names/defaults are verified in [src/ai_dash/cli.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/cli.py),
-[src/ai_dash/gateway.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/gateway.py), [scripts/deploy-vps.sh](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/deploy-vps.sh)
-and [deploy/compose.ai-dash.yaml](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/deploy/compose.ai-dash.yaml). See [interfaces](API_SURFACE.md)
+Names/defaults are verified in [src/ai_dash/cli.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/cli.py),
+[src/ai_dash/gateway.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/gateway.py), [scripts/deploy-vps.sh](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/deploy-vps.sh)
+and [deploy/compose.ai-dash.yaml](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/deploy/compose.ai-dash.yaml). See [interfaces](API_SURFACE.md)
 for credential validation and side effects. Do not paste values into diagnostics.
 
 ## Retrieval windows
@@ -138,15 +138,15 @@ Do not merge or push history from the frozen private archive into it; see the
 
 ## Evidence, release checks and unresolved work
 
-Build evidence: [scripts/check.sh](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/check.sh), [scripts/check-distributions.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/check-distributions.py)
-and [deploy/windmill-worker.Dockerfile](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/deploy/windmill-worker.Dockerfile). The Docker build copies
+Build evidence: [scripts/check.sh](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/check.sh), [scripts/check-distributions.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/check-distributions.py)
+and [deploy/windmill-worker.Dockerfile](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/deploy/windmill-worker.Dockerfile). The Docker build copies
 both license files required by package metadata before installing the application.
 A wheel alone omits policy/assets/workflows needed for full deployment.
 
-Runtime evidence: [scripts/init-runtime.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/init-runtime.py), [scripts/deploy-vps.sh](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/deploy-vps.sh), [scripts/register-windmill.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/register-windmill.py) and [scripts/smoke-test.sh](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/smoke-test.sh).
-Selection checkpoints and artifacts are written by [src/ai_dash/pipeline.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/pipeline.py);
-delivery/history states are owned by [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/storage.py).
-Cadence/DST behavior is covered in [tests/test_cadence.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/tests/test_cadence.py).
+Runtime evidence: [scripts/init-runtime.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/init-runtime.py), [scripts/deploy-vps.sh](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/deploy-vps.sh), [scripts/register-windmill.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/register-windmill.py) and [scripts/smoke-test.sh](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/smoke-test.sh).
+Selection checkpoints and artifacts are written by [src/ai_dash/pipeline.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/pipeline.py);
+Git audit and delivery states are owned by [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/storage.py).
+Cadence/DST behavior is covered in [tests/test_cadence.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/tests/test_cadence.py).
 
 A total source outage fails before ranking; inspect coverage/checkpoints and repair
 access rather than weaken dates or generate invented news. A gateway outage or

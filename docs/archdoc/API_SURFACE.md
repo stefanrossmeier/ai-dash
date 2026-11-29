@@ -1,11 +1,11 @@
 # AI Dash interfaces
 
-- Review Scope: delta — published history, provenance and evidence-link refresh
+- Review Scope: delta — Git audit storage and history-independent reports
 - Doc Status: MAINTAINED
-- Last Updated: 2026-11-25T17:49:49Z
-- Updated By: agent using [ai-craftkit archdoc](https://github.com/stefanrossmeier/ai-craftkit/blob/ad6f29457e2a1fa43300f34a8f44691251f9c2a2/skills/archdoc/SKILL.md)
-- Source Repository: [ai-dash tree](https://github.com/stefanrossmeier/ai-dash/tree/f5fd37128a569a908f31f21e2ae07047ea25b4cf)
-- Source Revision: [f5fd37128a569a908f31f21e2ae07047ea25b4cf](https://github.com/stefanrossmeier/ai-dash/commit/f5fd37128a569a908f31f21e2ae07047ea25b4cf)
+- Last Updated: 2026-11-29
+- Updated By: Codex
+- Source Repository: [ai-dash tree](https://github.com/stefanrossmeier/ai-dash/tree/ae485a3acac1729a8d1483d789202c7c55c91d2c)
+- Source Revision: [ae485a3acac1729a8d1483d789202c7c55c91d2c](https://github.com/stefanrossmeier/ai-dash/commit/ae485a3acac1729a8d1483d789202c7c55c91d2c)
 - Source Basis: CLI arguments and error handling, Pydantic/config schemas, storage projection, integration clients, workflow registration and tests.
 
 Unless marked otherwise, implementation descriptions below are **verified** against
@@ -40,8 +40,8 @@ used with `run`.
 row pending does not authorize the next `run` to replay it: fresh-only processing
 ignores old delivery records. Inspect the channel before resolving uncertainty.
 
-Contract source: [src/ai_dash/cli.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/cli.py) and the entry point in
-[pyproject.toml](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/pyproject.toml). Operator and Windmill are the CLI consumers;
+Contract source: [src/ai_dash/cli.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/cli.py) and the entry point in
+[pyproject.toml](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/pyproject.toml). Operator and Windmill are the CLI consumers;
 local filesystem/OS permissions provide access control. There is no CLI login.
 Argument parsing errors use argparse's exit code 2; caught runtime/configuration
 errors use 1. The CLI is evolving alpha software, not a versioned RPC protocol.
@@ -61,7 +61,7 @@ can be acknowledged while selection remains empty. Top-level `editions`, `outbox
 and `unresolved` remain available. The projection omits message bodies and channel
 destinations, but health warnings/run identities are still operational diagnostics.
 It does not report the latest attempted run when failure occurred before persistence.
-Evidence/verification: [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/storage.py) and [tests/test_status.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/tests/test_status.py).
+Evidence/verification: [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/storage.py) and [tests/test_status.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/tests/test_status.py).
 
 ## Configuration and secrets
 
@@ -122,15 +122,15 @@ the bot token and must never be copied into logs or public evidence.
 
 ## Contract evidence and compatibility gaps
 
-Canonical schemas are [src/ai_dash/models.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/models.py) and [src/ai_dash/reports.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/reports.py);
+Canonical schemas are [src/ai_dash/models.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/models.py) and [src/ai_dash/reports.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/reports.py);
 there is no separate OpenAPI specification because the application serves no HTTP API.
-[src/ai_dash/gateway.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/gateway.py) and [tests/test_gateway_client.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/tests/test_gateway_client.py)
-cover the owned gateway client; [src/ai_dash/reddit.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/reddit.py) and [tests/test_reddit.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/tests/test_reddit.py)
-cover Reddit credential/listing contracts. [src/ai_dash/presentation.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/presentation.py)
-and [src/ai_dash/delivery.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/delivery.py) own Telegram rendering/transport,
-with acknowledgement/failure regressions in [tests/test_pipeline.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/tests/test_pipeline.py).
+[src/ai_dash/gateway.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/gateway.py) and [tests/test_gateway_client.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/tests/test_gateway_client.py)
+cover the owned gateway client; [src/ai_dash/reddit.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/reddit.py) and [tests/test_reddit.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/tests/test_reddit.py)
+cover Reddit credential/listing contracts. [src/ai_dash/presentation.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/presentation.py)
+and [src/ai_dash/delivery.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/delivery.py) own Telegram rendering/transport,
+with acknowledgement/failure regressions in [tests/test_pipeline.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/tests/test_pipeline.py).
 Windmill inputs and registration are defined in
-[workflows/windmill/f/ai_dash/run_digest.sh](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/workflows/windmill/f/ai_dash/run_digest.sh) and [scripts/register-windmill.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/scripts/register-windmill.py).
+[workflows/windmill/f/ai_dash/run_digest.sh](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/workflows/windmill/f/ai_dash/run_digest.sh) and [scripts/register-windmill.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/scripts/register-windmill.py).
 
 Artifact `schema_version` currently defaults to 1; defaults support some older
 records, but this is not a general migration or future-version rejection scheme.
