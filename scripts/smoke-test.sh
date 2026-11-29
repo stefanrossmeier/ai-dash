@@ -142,16 +142,13 @@ else
   fail "disabled ai-dash schedules: $disabled_list"
 fi
 
-# --------------------------------------------- 5. state store is readable
-# ai-dash persists SQLite state + artifacts under /data/ai-dash (no git data
-# repo; daily-dash's sanitized-git check guards ITS persist step, not ours).
+# --------------------------------------------- 5. backing repository
 worker_state="$(dc exec -T windmill_worker_aidash \
-  /opt/ai-dash/.venv/bin/python -c "import sqlite3; print(sqlite3.connect('/data/ai-dash/state.sqlite').execute('select count(*) from editions').fetchone()[0])" \
-  2>/dev/null || true)"
-if [[ "$worker_state" =~ ^[0-9]+$ ]]; then
-  ok "worker can read /data/ai-dash/state.sqlite (editions: $worker_state)"
+  /opt/ai-dash/.venv/bin/ai-dash status 2>/dev/null || true)"
+if [[ "$worker_state" == *'"editions"'* ]]; then
+  ok "worker can access the configured Git backing repository"
 else
-  fail "worker cannot read /data/ai-dash/state.sqlite: $worker_state"
+  fail "worker cannot access the configured Git backing repository"
 fi
 
 # Outcome diagnostics are not an infrastructure PASS or proof of useful reporting.

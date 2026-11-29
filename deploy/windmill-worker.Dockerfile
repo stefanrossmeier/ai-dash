@@ -5,6 +5,8 @@ ARG WM_IMAGE=ghcr.io/windmill-labs/windmill:1.775.1
 FROM ${WM_IMAGE}
 USER root
 ENV AI_DASH_HOME=/opt/ai-dash
+RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/ai-dash
 COPY pyproject.toml uv.lock README.md LICENSE THIRD_PARTY_NOTICES.md .python-version ./
 COPY src ./src

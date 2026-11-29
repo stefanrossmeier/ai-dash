@@ -32,7 +32,7 @@ Use these absolute scales:
 - breadth: interest to AI-following readers; 40–80 for topics with wider community
   relevance, 20–39 for a meaningful specialist segment.
 - novelty: new information, argument, claim or follow-up; reposting the same event
-  without a new contribution scores low. Supplied already-covered titles help here.
+  without a new contribution scores low. Compare evidence within this edition.
 - quality: evidence for the narrow reportable statement, such as 'a post claims X'
   or 'an interview argues Y'. Concrete identifiable content can score 40–70 without
   proving X scientifically. Rumor and engagement never establish truth. Empty or

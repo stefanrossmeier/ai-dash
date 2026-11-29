@@ -13,7 +13,7 @@ uv run --no-sync python scripts/example-report.py
 ```
 
 The example is clearly labeled synthetic. It renders an in-memory artifact and
-does not collect news, open a state database or call an external service. It
+does not collect news, open the backing repository or call an external service. It
 demonstrates the message format, not model quality or real developments.
 
 The quality gate reinstalls the current application without editable path hooks,

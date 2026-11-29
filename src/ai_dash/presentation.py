@@ -16,8 +16,6 @@ def render(artifact: Artifact, timezone: str) -> list[str]:
         + " · "
         + artifact.created_at.astimezone(ZoneInfo(timezone)).strftime("%d %b %Y · %H:%M %Z")
     )
-    if artifact.example and any(t.get("cached") for t in artifact.traces):
-        header += "\nX results reused from today’s cache; no new paid retrieval."
     if not artifact.stories:
         hours = int((artifact.window_end - artifact.window_start).total_seconds() // 3600)
         return [header + f"\n\nNo new qualifying stories in the last {hours} hours."]

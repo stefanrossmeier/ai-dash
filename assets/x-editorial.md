@@ -69,6 +69,5 @@ coverage of the same development, distinct for materially new follow-ups.
 `reason`: at most 180 characters naming the concrete development, or why it
 is crap per EXCLUDE ONLY. Keep scores internally consistent.
 
-date_basis denotes publication. Already-covered events are supplied as
-context; reposts of them have low novelty, but a materially new follow-up
-(e.g. new benchmark numbers, availability, pricing) qualifies again.
+date_basis denotes publication. Judge novelty from the evidence in this edition.
+A materially new follow-up (e.g. benchmark numbers, availability, pricing) qualifies.

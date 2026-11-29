@@ -15,7 +15,7 @@ from ai_dash.pipeline import build, run
 from ai_dash.presentation import render
 from ai_dash.reports import load_reports, select_report
 from ai_dash.retrieval import collect
-from ai_dash.storage import Store, exclusive
+from ai_dash.storage import Store, exclusive, load_storage, write_json
 
 
 def secret(name: str) -> str:
@@ -51,7 +51,7 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=home / "config/sources.yaml")
     parser.add_argument("--prompt", type=Path, default=home / "assets/editorial.md")
     parser.add_argument(
-        "--data-dir", type=Path, default=Path(os.getenv("AI_DASH_DATA_DIR", "./var"))
+        "--data-dir", type=Path, help="Override the configured backing checkout path"
     )
     parser.add_argument(
         "--gateway-url", default=os.getenv("AI_DASH_GATEWAY_URL", "http://127.0.0.1:18182")
@@ -60,6 +60,7 @@ def main() -> int:
         "--no-x", action="store_true", help="Skip X with explicit search_required coverage"
     )
     parser.add_argument("--output", type=Path, help="Write collection/preview JSON to this file")
+    parser.add_argument("--storage-config", type=Path)
     parser.add_argument("--run-id")
     parser.add_argument("--part", type=int)
     parser.add_argument("--resolution", choices=["sent", "pending"])
@@ -67,13 +68,15 @@ def main() -> int:
     # Network logs can contain Telegram credentials embedded in URL paths.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
+        storage = load_storage(args.storage_config)
+        args.data_dir = args.data_dir or Path(os.getenv("AI_DASH_DATA_DIR", str(storage.path)))
         if args.command == "check-telegram":
             result = Telegram(secret("AI_DASH_TELEGRAM_TOKEN")).check(
                 secret("AI_DASH_TELEGRAM_CHAT_ID")
             )
         elif args.command in {"status", "resolve-delivery"}:
             with exclusive(args.data_dir):
-                store = Store(args.data_dir)
+                store = Store(args.data_dir, storage)
                 try:
                     if args.command == "resolve-delivery":
                         if args.run_id is None or args.part is None or args.resolution is None:
@@ -93,9 +96,10 @@ def main() -> int:
                 raise ValueError("--report is required; the mixed digest has been retired")
             if args.example:
                 settings = settings.model_copy(update={"example": True})
-            gateway = Gateway(args.gateway_url, args.data_dir, settings.timezone)
+            gateway = Gateway(args.gateway_url)
             if args.command == "validate":
                 result = {
+                    "storage": {"remote_url": storage.remote_url, "branch": storage.branch},
                     "sources": len(settings.sources),
                     "reports": [
                         {
@@ -121,28 +125,42 @@ def main() -> int:
                     Telegram(secret("AI_DASH_TELEGRAM_TOKEN")),
                     secret("AI_DASH_TELEGRAM_CHAT_ID"),
                     no_x=args.no_x,
+                    storage_config=storage,
                 )
-            elif args.command == "collect":
-                items, coverage = collect(settings, gateway, datetime.now(UTC), no_x=args.no_x)
-                result = {
-                    "items": [i.model_dump(mode="json") for i in items],
-                    "coverage": [c.model_dump(mode="json") for c in coverage],
-                    "traces": gateway.traces,
-                }
             else:
-                # Preview has no writes to the state DB or delivery history.
-                history = []
-                if (args.data_dir / "state.sqlite").exists():
-                    with exclusive(args.data_dir):
-                        store = Store(args.data_dir)
-                        try:
-                            history = store.history(datetime.now(UTC), settings.history_days)
-                        finally:
-                            store.close()
-                artifact = build(settings, gateway, args.prompt, history, no_x=args.no_x)
-                result = artifact.model_dump(mode="json")
-                for message in render(artifact, settings.timezone):
-                    print(message, file=sys.stderr)
+                with exclusive(args.data_dir):
+                    store = Store(args.data_dir, storage)
+                    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+                    filename = f"{stamp}-{args.report}.json"
+                    try:
+                        if args.command == "collect":
+                            items, coverage = collect(
+                                settings, gateway, datetime.now(UTC), no_x=args.no_x
+                            )
+                            result = {
+                                "created_at": datetime.now(UTC).isoformat(),
+                                "items": [i.model_dump(mode="json") for i in items],
+                                "coverage": [c.model_dump(mode="json") for c in coverage],
+                                "traces": gateway.traces,
+                            }
+                            folder = "collections"
+                        else:
+                            (args.data_dir / "collections").mkdir(exist_ok=True)
+                            artifact = build(
+                                settings,
+                                gateway,
+                                args.prompt,
+                                no_x=args.no_x,
+                                checkpoint=args.data_dir / "collections" / filename,
+                            )
+                            result = artifact.model_dump(mode="json")
+                            folder = "previews"
+                            for message in render(artifact, settings.timezone):
+                                print(message, file=sys.stderr)
+                        write_json(args.data_dir / folder / filename, result, immutable=True)
+                    finally:
+                        store.sync(f"data: persist {args.command} {args.report}")
+                        store.close()
         payload = json.dumps(result, indent=2, ensure_ascii=False)
         if args.output:
             args.output.write_text(payload + "\n")

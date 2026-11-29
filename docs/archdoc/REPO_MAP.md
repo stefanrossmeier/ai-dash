@@ -28,7 +28,7 @@ the [README](../../README.md), [architecture](ARCHITECTURE.md), then the
 | `gateway.py` | Authenticated inference identity and request recovery |
 | `ranking.py`, `processing.py` | Scoring gates, model stages, deduplication, event grouping and caps |
 | `pipeline.py` | Collection through persistence and delivery orchestration |
-| `storage.py` | SQLite history/outbox, immutable JSON artifacts and the process lock |
+| `storage.py` | Git audit sink, delivery receipts, immutable JSON artifacts and the process lock |
 | `presentation.py`, `delivery.py` | Plain-text message rendering and Telegram transport |
 | `config/` | Source registry, report policies/slots and YouTube channels |
 | `assets/` | Default, X-specific and Reddit-community ranking prompts |

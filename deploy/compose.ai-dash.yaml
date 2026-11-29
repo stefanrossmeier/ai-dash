@@ -113,6 +113,16 @@ services:
         target: /run/ai-dash-secrets/reddit_user_agent
         read_only: true
         bind: {create_host_path: false}
+      - type: bind
+        source: ${AI_DASH_DATA_REPO_KEY_SOURCE:-/var/code/ai-dash-runtime/secrets/data_repo_deploy_key}
+        target: /run/ai-dash-secrets/data_repo_deploy_key
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${AI_DASH_DATA_REPO_HOSTS_SOURCE:-/var/code/ai-dash-runtime/secrets/github_known_hosts}
+        target: /run/ai-dash-secrets/github_known_hosts
+        read_only: true
+        bind: {create_host_path: false}
       - worker_logs:/tmp/windmill/logs
     depends_on:
       windmill_server:

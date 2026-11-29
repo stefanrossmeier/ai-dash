@@ -272,33 +272,25 @@ def test_generic_versions_and_non_latin_titles_do_not_collide():
         item(2, title="新模型"),
         item(3, title="研究结果"),
     ]
-    assert len(deduplicate(items, NOW - timedelta(days=1), NOW, [])) == 4
-    history = [{"url": items[0].url, "title": "v1.0.0"}]
-    assert len(deduplicate(items, NOW - timedelta(days=1), NOW, history)) == 3
+    assert len(deduplicate(items, NOW - timedelta(days=1), NOW)) == 4
 
 
 def test_duplicate_urls_keep_richer_evidence():
     empty, rich = item(text=""), item(text=FACTS * 8)
-    assert deduplicate([empty, rich], NOW - timedelta(days=1), NOW, [])[0].text == rich.text
+    assert deduplicate([empty, rich], NOW - timedelta(days=1), NOW)[0].text == rich.text
 
 
 def test_consolidation_prefers_later_primary_without_provisional_history(prompt):
     gateway = FakeRanker(groups=[dict(representative="s1", duplicates=["s0"])])
-    history = [{"title": "Already delivered event", "url": "https://old.example/event"}]
     result = rank(
         [item(0, category="Aggregator"), item(1, category="Lab")],
         Settings(sources=[], ranking_batch_size=1),
         gateway,
         prompt,
-        history,
     )
     assert [s.item.id for s in result] == [item(1).id]
     scoring = [c for c in gateway.calls if c["purpose"] == "ai-news-ranking"]
-    assert all(
-        json.loads(c["messages"][1]["content"])["already_covered"]
-        == [{"title": h["title"]} for h in history]
-        for c in scoring
-    )
+    assert all("already_covered" not in json.loads(c["messages"][1]["content"]) for c in scoring)
 
 
 def test_missing_rank_decisions_fail_instead_of_silent_quiet_day(prompt):
@@ -308,7 +300,7 @@ def test_missing_rank_decisions_fail_instead_of_silent_quiet_day(prompt):
 
     log = []
     with pytest.raises(ValueError, match="omitted"):
-        rank([item()], Settings(sources=[]), Omitted(), prompt, [], audit=log)
+        rank([item()], Settings(sources=[]), Omitted(), prompt, audit=log)
     assert log[0]["status"] == "model_omitted"
 
 
@@ -318,7 +310,7 @@ def test_consolidation_inexact_output_falls_back_ungrouped(prompt):
     # every story standing alone instead of killing the edition.
     gateway = FakeRanker(groups=[dict(representative="s0", duplicates=[])])
     audit = []
-    result = rank([item(0), item(1)], Settings(sources=[]), gateway, prompt, [], audit=audit)
+    result = rank([item(0), item(1)], Settings(sources=[]), gateway, prompt, audit=audit)
     assert len(result) == 2
     entries = [a for a in audit if a.get("stage") == "consolidation"]
     assert entries[0]["status"] == "inexact"
@@ -327,15 +319,15 @@ def test_consolidation_inexact_output_falls_back_ungrouped(prompt):
 
 def test_selection_prefers_diverse_publishers_but_backfills(prompt):
     items = [item(n) for n in range(5)] + [item(5, url="https://other.example/event")]
-    result = rank(items, Settings(sources=[], max_stories=4), FakeRanker(), prompt, [])
+    result = rank(items, Settings(sources=[], max_stories=4), FakeRanker(), prompt)
     assert any(s.item.url.startswith("https://other.example") for s in result)
-    result = rank(items[:5], Settings(sources=[], max_stories=5), FakeRanker(), prompt, [])
+    result = rank(items[:5], Settings(sources=[], max_stories=5), FakeRanker(), prompt)
     assert len(result) == 5
 
 
 def test_ranking_rejection_scores_and_reasons_are_auditable(prompt):
     log = []
-    assert rank([item()], Settings(sources=[]), FakeRanker(score=50), prompt, [], audit=log) == []
+    assert rank([item()], Settings(sources=[]), FakeRanker(score=50), prompt, audit=log) == []
     assert log[0]["score"] == 50
     assert log[0]["status"] == "rejected"
     assert {"low_impact", "below_threshold"} <= set(log[0]["rejection_reasons"])
@@ -353,7 +345,6 @@ def test_outage_checkpoint_exists_before_failure(monkeypatch, tmp_path):
             Settings(sources=[]),
             Gateway("http://unused"),
             tmp_path / "unused",
-            [],
             checkpoint=checkpoint,
         )
     assert json.loads(checkpoint.read_text())["coverage"][0]["status"] == "unavailable"
@@ -369,14 +360,14 @@ def test_empty_evidence_is_logged_without_model_or_send(monkeypatch, tmp_path, p
     )
     gateway = FakeRanker()
     artifact = build(
-        Settings(sources=[], hydration_max_requests=0, freshness_hours=168), gateway, prompt, []
+        Settings(sources=[], hydration_max_requests=0, freshness_hours=168), gateway, prompt
     )
     assert artifact.stories == [] and gateway.calls == []
     assert artifact.selection_log[0]["status"] == "insufficient_evidence"
     assert artifact.health_warnings
 
 
-def test_end_to_end_multiple_message_delivery_and_history(monkeypatch, tmp_path, prompt):
+def test_end_to_end_multiple_message_delivery_without_history(monkeypatch, tmp_path, prompt):
     now = datetime.now(UTC)
     items = [item(n, published_at=now - timedelta(hours=1)) for n in range(12)]
     monkeypatch.setattr(
@@ -398,11 +389,11 @@ def test_end_to_end_multiple_message_delivery_and_history(monkeypatch, tmp_path,
     opts = Settings(sources=[], max_stories=12)
     first = run(opts, FakeRanker(), prompt, tmp_path, Telegram(), "@test")
     second = run(opts, FakeRanker(), prompt, tmp_path, Telegram(), "@test")
-    assert first["messages_sent"] >= 2 and second["messages_sent"] == 0
+    assert first["messages_sent"] >= 2 and second["messages_sent"] == first["messages_sent"]
     store = Store(tmp_path)
-    assert len(store.history(now, 14)) == 12
+    assert store.status()["editions"] == 2
     assert store.pending() == []
-    assert store.status()["reports"]["legacy"]["selected"] == 0
+    assert store.status()["reports"]["legacy"]["selected"] == 12
     store.close()
     assert all(len(m.encode("utf-16-le")) // 2 <= 3900 for m in messages)
 
@@ -529,7 +520,7 @@ def test_catchup_stories_show_true_event_date_and_basis(monkeypatch, prompt):
         "ai_dash.pipeline.collect",
         lambda *a, **kw: ([older], [Coverage(source_id="test", status="ok")]),
     )
-    artifact = build(Settings(sources=[], freshness_hours=72), FakeRanker(), prompt, [])
+    artifact = build(Settings(sources=[], freshness_hours=72), FakeRanker(), prompt)
     assert len(artifact.stories) == 1
     assert artifact.stats["items_24h"] == 0 and artifact.stats["items_in_window"] == 1
     assert "Repository updated" in render(artifact, "Europe/Berlin")[0]
@@ -542,7 +533,7 @@ def test_linked_papers_cannot_bypass_report_paper_cap(prompt):
     ]
     log = []
     result = rank(
-        papers, Settings(sources=[], max_paper_stories=0), FakeRanker(), prompt, [], audit=log
+        papers, Settings(sources=[], max_paper_stories=0), FakeRanker(), prompt, audit=log
     )
     assert result == []
     assert sum(r["status"] == "paper_cap" for r in log) == 2
@@ -556,3 +547,6 @@ def test_x_evidence_is_never_refetched_by_article_hydration(monkeypatch):
     original = item(url="https://x.com/test/status/123", text="An original short post.")
     result, log = hydrate([original], Settings(sources=[]))
     assert result == [original] and log == []
+
+
+pytestmark = pytest.mark.usefixtures("audit_repository")

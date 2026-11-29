@@ -1,17 +1,52 @@
 from __future__ import annotations
 
 import fcntl
+import json
 import os
-import sqlite3
+import re
+import shlex
+import subprocess
+from collections import Counter
 from contextlib import contextmanager
-from datetime import datetime, timedelta
 from pathlib import Path
 
-from ai_dash.models import Artifact
+import yaml
+from pydantic import Field, field_validator
+
+from ai_dash.models import Artifact, Model
+
+
+class StorageConfig(Model):
+    remote_url: str = Field(min_length=1)
+    branch: str = "main"
+    path: Path = Path("../ai-dash-data")
+    deploy_key_file: Path | None = None
+    known_hosts_file: Path | None = None
+
+    @field_validator("branch")
+    @classmethod
+    def valid_branch(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/_-]*", value):
+            raise ValueError("invalid backing repository branch")
+        return value
+
+    @field_validator("remote_url")
+    @classmethod
+    def valid_remote(cls, value: str) -> str:
+        if value.startswith("-") or any(c.isspace() for c in value):
+            raise ValueError("invalid backing repository remote")
+        return value
+
+
+def load_storage(path: Path | None = None) -> StorageConfig:
+    home = Path(os.getenv("AI_DASH_HOME", "."))
+    path = path or Path(os.getenv("AI_DASH_STORAGE_CONFIG", str(home / "config/storage.yaml")))
+    return StorageConfig.model_validate(yaml.safe_load(path.read_text()))
 
 
 @contextmanager
 def exclusive(data_dir: Path):
+    # The OS lock is coordination only, never report data or a tracked artifact.
     data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (data_dir / "pipeline.lock").open("a") as lock:
         try:
@@ -21,147 +56,224 @@ def exclusive(data_dir: Path):
         yield
 
 
+def write_json(path: Path, value: dict, *, immutable: bool = False):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = path.with_suffix(".tmp")
+    target = path if immutable else temporary
+    with target.open("x" if immutable else "w", encoding="utf-8") as stream:
+        json.dump(value, stream, indent=2, ensure_ascii=False)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    if not immutable:
+        temporary.replace(path)
+    descriptor = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 class Store:
-    def __init__(self, data_dir: Path):
-        self.root = data_dir
-        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.db = sqlite3.connect(data_dir / "state.sqlite")
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=FULL")
-        self.db.executescript("""
-            CREATE TABLE IF NOT EXISTS editions (
-                run_id TEXT PRIMARY KEY, artifact TEXT NOT NULL, destination TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS outbox (
-                run_id TEXT NOT NULL, part INTEGER NOT NULL, body TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'pending', message_id INTEGER,
-                PRIMARY KEY (run_id, part)
-            );
-        """)
-        self.db.commit()
+    """Git-backed audit sink. Report generation never reads stored editions.
+
+    Normal delivery reads only the outbox it just created. Historical reads are
+    available explicitly for operator status/resolution, never for news selection.
+    Callers hold exclusive(root) for the complete write/push/send sequence.
+    """
+
+    def __init__(self, data_dir: Path, config: StorageConfig | None = None):
+        self.root = data_dir.resolve()
+        self.config = config or load_storage()
+        self.active_run: str | None = None
+        self.env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        if self.config.deploy_key_file:
+            if not self.config.known_hosts_file:
+                raise ValueError("known_hosts_file is required with a deploy key")
+            self.env["GIT_SSH_COMMAND"] = shlex.join(
+                [
+                    "ssh",
+                    "-i",
+                    str(self.config.deploy_key_file),
+                    "-o",
+                    "IdentitiesOnly=yes",
+                    "-o",
+                    "StrictHostKeyChecking=yes",
+                    "-o",
+                    f"UserKnownHostsFile={self.config.known_hosts_file}",
+                ]
+            )
+        if not (self.root / ".git").exists():
+            raise RuntimeError("backing repository must be cloned before use")
+        if self.git("rev-parse", "--show-toplevel") != str(self.root):
+            raise RuntimeError("data directory must be the backing repository root")
+        if self.git("branch", "--show-current") != self.config.branch:
+            raise RuntimeError("backing repository is on the wrong branch")
+        if self.git("diff", "--cached", "--name-only"):
+            raise RuntimeError("backing repository has staged changes; inspect before retrying")
+        self.git("fetch", self.config.remote_url, self.config.branch)
+        # No automatic merging/rebasing of report evidence. Failed pushes can be retried.
+        self.git("merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD")
+
+    def git(self, *args: str) -> str:
+        result = subprocess.run(
+            [
+                "git",
+                "-c",
+                f"safe.directory={self.root}",
+                "-c",
+                "user.name=AI Dash Automation",
+                "-c",
+                "user.email=ai-dash-automation@users.noreply.github.com",
+                "-c",
+                "commit.gpgsign=false",
+                "-C",
+                str(self.root),
+                *args,
+            ],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        if result.returncode:
+            # Do not leak credential-bearing remote URLs or SSH command output.
+            raise RuntimeError(f"backing repository git {args[0]} failed; inspect repository")
+        return result.stdout.strip()
+
+    def sync(self, message: str):
+        # Stage only generated audit namespaces; never secrets or coordination locks.
+        paths = [
+            name
+            for name in ("artifacts", "deliveries", "collections", "previews")
+            if (self.root / name).exists()
+        ]
+        if paths:
+            self.git("add", "--", *paths)
+        if self.git("diff", "--cached", "--name-only"):
+            self.git("commit", "-m", message)
+        self.git("push", self.config.remote_url, f"HEAD:refs/heads/{self.config.branch}")
 
     def close(self):
-        self.db.close()
+        pass
 
-    def history(self, now: datetime, days: int) -> list[dict]:
-        result = []
-        for (raw,) in self.db.execute("""
-            SELECT artifact FROM editions e WHERE EXISTS (
-                SELECT 1 FROM outbox o WHERE o.run_id=e.run_id AND o.status='sent'
-            )
-        """):
-            artifact = Artifact.model_validate_json(raw)
-            if artifact.created_at >= now - timedelta(days=days):
-                # Retain delivered editions in history; unsent parts are never replayed.
-                result.extend({"title": s.item.title, "url": s.item.url} for s in artifact.stories)
-        return result
-
-    def persist(self, artifact: Artifact, messages: list[str], destination: str):
-        folder = self.root / "artifacts" / artifact.created_at.strftime("%Y/%m/%d")
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / (artifact.run_id + ".json")
-        payload = artifact.model_dump_json(indent=2)
-        # Exclusive create prevents accidental mutation of a run artifact.
-        with path.open("x") as stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        descriptor = os.open(folder, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-        with self.db:
-            self.db.execute(
-                "INSERT INTO editions VALUES (?, ?, ?)", (artifact.run_id, payload, destination)
-            )
-            self.db.executemany(
-                "INSERT INTO outbox(run_id, part, body) VALUES (?, ?, ?)",
-                [(artifact.run_id, n, text) for n, text in enumerate(messages)],
-            )
+    def persist(self, artifact: Artifact, messages: list[str], destination: str) -> Path:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", artifact.run_id):
+            raise ValueError("invalid run ID")
+        path = self.root / "artifacts" / artifact.created_at.strftime("%Y/%m/%d")
+        path = path / f"{artifact.run_id}.json"
+        write_json(path, artifact.model_dump(mode="json"), immutable=True)
+        write_json(
+            self.root / "deliveries" / f"{artifact.run_id}.json",
+            {
+                "run_id": artifact.run_id,
+                "artifact": str(path.relative_to(self.root)),
+                "destination": destination,
+                "parts": [
+                    {"body": body, "status": "pending", "message_id": None} for body in messages
+                ],
+            },
+            immutable=True,
+        )
+        self.active_run = artifact.run_id
+        # A remote push must succeed before the first Telegram send.
+        self.sync(f"data: persist {artifact.report_id} {artifact.run_id}")
         return path
 
+    def records(self) -> list[tuple[Path, dict]]:
+        if self.active_run:
+            paths = [self.root / "deliveries" / f"{self.active_run}.json"]
+        else:
+            paths = sorted((self.root / "deliveries").glob("*.json"))
+        return [(p, json.loads(p.read_text())) for p in paths]
+
     def pending(self) -> list[tuple]:
-        return self.db.execute("""
-            SELECT o.run_id, o.part, o.body, o.status, e.destination
-            FROM outbox o JOIN editions e USING(run_id)
-            WHERE o.status IN ('pending', 'sending') ORDER BY e.rowid, o.part
-        """).fetchall()
+        return [
+            (row["run_id"], n, part["body"], part["status"], row["destination"])
+            for _, row in self.records()
+            for n, part in enumerate(row["parts"])
+            if part["status"] in {"pending", "sending"}
+        ]
 
     def discard_unsent(self) -> int:
-        """Keep the audit trail, but never replay an older failed edition."""
-        with self.db:
-            return self.db.execute("""
-                UPDATE outbox SET status=CASE WHEN status='sending'
-                    THEN 'discarded_uncertain' ELSE 'discarded' END
-                WHERE status IN ('pending', 'sending')
-            """).rowcount
+        count = 0
+        for path, row in self.records():
+            for part in row["parts"]:
+                if part["status"] in {"pending", "sending"}:
+                    part["status"] = (
+                        "discarded_uncertain" if part["status"] == "sending" else "discarded"
+                    )
+                    count += 1
+            write_json(path, row)
+        if count:
+            self.sync("data: record discarded delivery parts")
+        return count
 
     def mark(self, run_id: str, part: int, state: str, message_id: int | None = None):
-        with self.db:
-            self.db.execute(
-                "UPDATE outbox SET status=?, message_id=? WHERE run_id=? AND part=?",
-                (state, message_id, run_id, part),
-            )
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
+            raise ValueError("invalid run ID")
+        path = self.root / "deliveries" / f"{run_id}.json"
+        row = json.loads(path.read_text())
+        row["parts"][part].update(status=state, message_id=message_id)
+        write_json(path, row)
+        self.sync(f"data: delivery {run_id} part {part} {state}")
 
     def resolve(self, run_id: str, part: int, state: str):
-        with self.db:
-            count = self.db.execute(
-                """
-                UPDATE outbox SET status=? WHERE run_id=? AND part=? AND status='sending'
-            """,
-                (state, run_id, part),
-            ).rowcount
-            if count != 1:
-                raise ValueError("message is not awaiting uncertain-delivery resolution")
+        pending = self.pending()
+        if not any(r == run_id and p == part and s == "sending" for r, p, _, s, _ in pending):
+            raise ValueError("message is not awaiting uncertain-delivery resolution")
+        self.mark(run_id, part, state)
 
     def status(self) -> dict:
-        reports = {}
-        for (raw,) in self.db.execute("SELECT artifact FROM editions ORDER BY rowid DESC"):
-            artifact = Artifact.model_validate_json(raw)
-            if artifact.report_id not in reports:
-                states = dict(
-                    self.db.execute(
-                        "SELECT status, COUNT(*) FROM outbox WHERE run_id=? GROUP BY status",
-                        (artifact.run_id,),
-                    )
-                )
-                parts = sum(states.values())
-                acknowledged = states.get("sent", 0)
-                if states.get("sending", 0) or states.get("discarded_uncertain", 0):
-                    outcome = "uncertain"
-                elif parts and acknowledged == parts:
-                    outcome = "acknowledged"
-                elif acknowledged:
-                    outcome = "partial"
-                elif states.get("pending", 0):
-                    outcome = "pending"
-                elif parts:
-                    outcome = "discarded"
-                else:
-                    outcome = "missing" if artifact.stories else "not_required"
-                reports[artifact.report_id] = {
-                    "run_id": artifact.run_id,
-                    "created_at": artifact.created_at.isoformat(),
-                    "example": artifact.example,
-                    "candidates": len(artifact.candidates),
-                    "selected": len(artifact.stories),
-                    "selection_outcome": "selected"
-                    if artifact.stories
-                    else "no_qualifying_stories",
-                    "delivery": {
-                        "outcome": outcome,
-                        "parts": parts,
-                        "acknowledged": acknowledged,
-                        "states": states,
-                    },
-                    "health_warnings": artifact.health_warnings,
-                }
+        # Operator-only projection: never used by report generation or cadence.
+        reports, outbox, unresolved = {}, Counter(), []
+        rows = []
+        for path in (self.root / "deliveries").glob("*.json"):
+            row = json.loads(path.read_text())
+            artifact = Artifact.model_validate_json((self.root / row["artifact"]).read_text())
+            rows.append((artifact, row))
+        for artifact, row in sorted(rows, key=lambda x: x[0].created_at, reverse=True):
+            states = dict(Counter(p["status"] for p in row["parts"]))
+            outbox.update(states)
+            unresolved.extend(
+                {"run_id": row["run_id"], "part": n, "status": p["status"]}
+                for n, p in enumerate(row["parts"])
+                if p["status"] in {"pending", "sending"}
+            )
+            if artifact.report_id in reports:
+                continue
+            parts, acknowledged = sum(states.values()), states.get("sent", 0)
+            if states.get("sending", 0) or states.get("discarded_uncertain", 0):
+                outcome = "uncertain"
+            elif parts and acknowledged == parts:
+                outcome = "acknowledged"
+            elif acknowledged:
+                outcome = "partial"
+            elif states.get("pending", 0):
+                outcome = "pending"
+            elif parts:
+                outcome = "discarded"
+            else:
+                outcome = "missing" if artifact.stories else "not_required"
+            reports[artifact.report_id] = {
+                "run_id": artifact.run_id,
+                "created_at": artifact.created_at.isoformat(),
+                "example": artifact.example,
+                "candidates": len(artifact.candidates),
+                "selected": len(artifact.stories),
+                "selection_outcome": "selected" if artifact.stories else "no_qualifying_stories",
+                "delivery": {
+                    "outcome": outcome,
+                    "parts": parts,
+                    "acknowledged": acknowledged,
+                    "states": states,
+                },
+                "health_warnings": artifact.health_warnings,
+            }
         return {
             "reports": reports,
-            "editions": self.db.execute("SELECT COUNT(*) FROM editions").fetchone()[0],
-            "outbox": dict(self.db.execute("SELECT status, COUNT(*) FROM outbox GROUP BY status")),
-            "unresolved": [
-                {"run_id": r, "part": p, "status": s} for r, p, _, s, _ in self.pending()
-            ],
+            "editions": len(rows),
+            "outbox": dict(outbox),
+            "unresolved": unresolved,
         }

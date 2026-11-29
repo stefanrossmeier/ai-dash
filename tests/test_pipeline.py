@@ -87,13 +87,7 @@ def test_dedupe_window_boundaries_tracking_and_history():
         item("Old", "https://example.org/old", NOW - timedelta(days=2)),
         item("Future", "https://example.org/future", NOW + timedelta(seconds=1)),
     ]
-    assert len(deduplicate(items, NOW - timedelta(hours=24), NOW, [])) == 1
-    assert (
-        deduplicate(
-            items, NOW - timedelta(hours=24), NOW, [{"url": item().url, "title": item().title}]
-        )
-        == []
-    )
+    assert len(deduplicate(items, NOW - timedelta(hours=24), NOW)) == 1
     assert canonical_url("https://twitter.com/Test/status/123?s=20").startswith("https://x.com/")
 
 
@@ -106,7 +100,7 @@ def test_ranking_rejects_invented_ids(tmp_path):
             return {"content": {"evaluations": {"invented": {}}}}
 
     with pytest.raises(ValueError, match="unknown"):
-        rank([item()], Settings(sources=[]), Fake(), prompt, [])
+        rank([item()], Settings(sources=[]), Fake(), prompt)
 
 
 def test_ranking_processes_all_batches_without_provisional_history(tmp_path):
@@ -116,14 +110,14 @@ def test_ranking_processes_all_batches_without_provisional_history(tmp_path):
     prompt.write_text("Use candidates only")
     gateway = FakeImpactRanker()
     items = [item(f"Model {n}", f"https://example.org/{n}") for n in range(5)]
-    result = rank(items, Settings(sources=[], ranking_batch_size=2), gateway, prompt, [])
+    result = rank(items, Settings(sources=[], ranking_batch_size=2), gateway, prompt)
     calls = [
         json.loads(c["messages"][1]["content"])
         for c in gateway.calls
         if c["purpose"] == "ai-news-ranking"
     ]
     assert len(result) == 5 and len(calls) == 3
-    assert calls[1]["already_covered"] == []
+    assert all("already_covered" not in call for call in calls)
 
 
 def test_nitter_rss_parses_full_timeline_into_items(monkeypatch):
@@ -155,7 +149,6 @@ def test_storage_persistence_before_delivery_and_sent_history(tmp_path, monkeypa
     art = artifact()
     path = store.persist(art, ["part one", "part two"], "@ai")
     assert path.exists()
-    assert store.history(NOW, 14) == []
     calls = []
 
     class Fake:
@@ -167,7 +160,7 @@ def test_storage_persistence_before_delivery_and_sent_history(tmp_path, monkeypa
 
     assert flush(store, Fake(), "@ai") == 2
     assert calls == ["part one", "part two"]
-    assert len(store.history(NOW, 14)) == 1
+    assert store.status()["outbox"].get("sent", 0) >= 1
     assert flush(store, Fake(), "@ai") == 0
     with pytest.raises(FileExistsError):
         store.persist(art, [], "@ai")
@@ -189,7 +182,7 @@ def test_uncertain_delivery_blocks_retry_until_resolution(tmp_path):
         flush(store, Fake(), "@ai")
     store.resolve("test-run", 0, "sent")
     assert store.pending() == []
-    assert len(store.history(NOW, 14)) == 1
+    assert store.status()["outbox"].get("sent", 0) >= 1
     store.close()
 
 
@@ -204,7 +197,6 @@ def test_rejected_send_stays_pending_and_not_deduped(tmp_path):
     with pytest.raises(Rejected):
         flush(store, Fake(), "@ai")
     assert store.pending()[0][3] == "pending"
-    assert store.history(NOW, 14) == []
     with pytest.raises(RuntimeError, match="reroute"):
         flush(store, Fake(), "@different")
     store.close()
@@ -292,10 +284,10 @@ def test_total_outage_is_failure_before_ranking(monkeypatch, tmp_path):
         lambda *a, **k: ([], [Coverage(source_id="test", status="unavailable")]),
     )
     with pytest.raises(RuntimeError, match="no source"):
-        build(Settings(sources=[]), object(), tmp_path / "unused", [])
+        build(Settings(sources=[]), object(), tmp_path / "unused")
 
 
-def test_run_persists_before_send_and_second_run_dedupes(monkeypatch, tmp_path):
+def test_run_persists_before_send_and_second_run_is_independent(monkeypatch, tmp_path):
     from ai_dash.gateway import Gateway
     from ai_dash.pipeline import run
 
@@ -339,8 +331,8 @@ def test_run_persists_before_send_and_second_run_dedupes(monkeypatch, tmp_path):
         "@new_ai",
     )
     assert first["messages_sent"] == 1
-    assert second["messages_sent"] == 0
-    assert second["stats"]["candidates_unseen"] == 0
+    assert second["messages_sent"] == 1
+    assert second["stats"]["candidates_deduplicated"] == 1
 
 
 def test_telegram_errors_never_expose_token(monkeypatch):
@@ -397,7 +389,7 @@ def test_ranking_requires_exact_keyed_slots(tmp_path):
     prompt = tmp_path / "prompt.md"
     prompt.write_text("Use supplied items")
     gateway = FakeImpactRanker()
-    stories = rank([item()], Settings(sources=[]), gateway, prompt, [])
+    stories = rank([item()], Settings(sources=[]), gateway, prompt)
     schema = gateway.calls[0]["response_schema"]["properties"]["evaluations"]
     assert schema["required"] == ["c0"]
     assert schema["additionalProperties"] is False
@@ -417,8 +409,11 @@ def test_paper_cap_preserves_room_for_blogs_and_x(tmp_path):
     items += [item("Company model release", "https://example.org/release")]
 
     stories = rank(
-        items, Settings(sources=[paper, blog], max_paper_stories=6), FakeImpactRanker(), prompt, []
+        items, Settings(sources=[paper, blog], max_paper_stories=6), FakeImpactRanker(), prompt
     )
     assert len(stories) == 7
     assert sum(s.item.source_id == "papers" for s in stories) == 6
     assert any(s.item.title == "Company model release" for s in stories)
+
+
+pytestmark = pytest.mark.usefixtures("audit_repository")

@@ -42,12 +42,14 @@ that every source is collected or available. The configuration is authoritative:
 
 Article hydration supplies evidence beyond headlines. Timestamp labels distinguish
 publication, community submission, curation and repository activity. Deterministic
-impact gates, event consolidation, paper caps and delivery history help control
-noise. Coverage and rejection diagnostics remain visible in private artifacts.
+impact gates, event consolidation and paper caps control noise within each edition. Coverage and rejection diagnostics remain visible in private artifacts.
 
 Retrieval windows follow the preceding scheduled interval plus a small overlap,
 including uneven slots and daylight-saving changes. Failed unsent editions are
-retained for audit and discarded; the next run retrieves fresh data.
+retained for audit; the next run retrieves fresh data. Report selection and timing
+never read earlier artifacts, delivery records or Git history. All collection, preview,
+report and delivery data is committed and pushed to the configured private backing
+repository. See [storage configuration](config/storage.yaml).
 
 AI Dash is a domain application alongside
 [DailyDash](https://github.com/stefanrossmeier/daily-dash), which covers markets.
@@ -72,7 +74,8 @@ CI also scans the checkout and Git history for secrets with a pinned Gitleaks bi
 
 Deployment needs Docker Compose, an owned Windmill/database stack, a separate
 authenticated gateway for model-backed reports, a Telegram bot/channel and approved
-Reddit OAuth credentials for the configured Reddit report. Start with
+Reddit OAuth credentials for the configured Reddit report, plus a private Git backing
+repository with a repository-scoped write deploy key. Start with
 [deployment](docs/DEPLOYMENT.md), [Telegram](docs/TELEGRAM.md) and
 [operations](docs/archdoc/OPERATIONS.md).
 

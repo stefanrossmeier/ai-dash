@@ -27,6 +27,16 @@ separated provider execution and accounting from news selection.
 | Reddit relevance | A successful job could reject every community story under a blog-oriented policy. The 25 November investigation found 18 ranked posts and no admitted stories. | [Community-specific ranking](https://github.com/stefanrossmeier/ai-dash/commit/f3204568256d05f8cafe3918a1854ad8b27d375b) preserves discussion evidence and attributed claims; `tests/test_community_policy.py` covers its contract. The authorized live example then selected eight stories and received two Telegram acknowledgements. | One successful example is evidence of that run only. Ranking remains subjective; quality and source availability require ongoing observation. |
 | Publication packaging | Default source builds included dated operational dossiers even without exposed credentials. | [Explicit archive checks](https://github.com/stefanrossmeier/ai-dash/commit/2fc1a22d034f10aa671ceb4501b76f3d8350bd35) restrict distributable paths and verify license files. | Git/PR/Actions history remains separate from an archive. Inspect actual release artifacts and historical metadata before publication. |
 
+## Git audit sink — 29 November 2026
+
+Application SQLite state, delivery-history filtering and legacy X budgets/caches
+are retired. All future report artifacts, collections, previews and delivery
+receipts go to the configured private Git backing repository. The cutover starts
+fresh without migration. Reports never read stored editions: schedules and
+retrieval windows come from config; selection uses only current source evidence.
+Operator status/resolution can inspect historical audit records. Gateway ledgers
+and Windmill orchestration remain independent services.
+
 ## What a green result establishes
 
 Offline regressions test bounded contracts using synthetic inputs. They do not

@@ -168,7 +168,6 @@ def test_no_llm_build_uses_rolling_window_without_gateway_calls(monkeypatch, tmp
         ),
         NoGateway(),
         tmp_path / "unused-prompt.md",
-        [],
     )
 
     assert [story.item.title for story in artifact.stories] == [

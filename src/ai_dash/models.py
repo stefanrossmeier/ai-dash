@@ -56,7 +56,6 @@ class Settings(Model):
     timezone: str = "Europe/Berlin"
     slots: list[str] = ["07:30", "12:30", "17:30", "21:30"]
     freshness_hours: int = Field(default=24, ge=1, le=168)
-    history_days: int = Field(default=14, ge=1)
     max_per_source: int = Field(default=25, ge=1, le=100)
     max_stories: int = Field(default=30, ge=1, le=60)
     max_paper_stories: int = Field(default=6, ge=0, le=60)
@@ -66,7 +65,6 @@ class Settings(Model):
     min_novelty: int = Field(default=40, ge=0, le=100)
     min_quality: int = Field(default=60, ge=0, le=100)
     min_tier: int = Field(default=3, ge=1, le=5)
-    omit_delivered: bool = True
     x_batch_size: int = Field(default=5, ge=1, le=14)
     reject_routine_updates: bool = True
     ranking_batch_size: int = Field(default=150, ge=1, le=250)

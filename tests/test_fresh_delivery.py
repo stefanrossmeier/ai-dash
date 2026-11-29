@@ -31,7 +31,7 @@ def fresh_collector(monkeypatch):
 
 
 @pytest.mark.parametrize("status", ["pending", "sending"])
-def test_next_run_discards_old_unsent_editions_and_retrieves_fresh(monkeypatch, tmp_path, status):
+def test_next_run_ignores_old_unsent_editions_and_retrieves_fresh(monkeypatch, tmp_path, status):
     store = Store(tmp_path)
     store.persist(artifact(), ["OLD BUFFERED MESSAGE"], "@ai")
     store.mark("test-run", 0, status)
@@ -55,17 +55,14 @@ def test_next_run_discards_old_unsent_editions_and_retrieves_fresh(monkeypatch, 
         Telegram(),
         "@ai",
     )
-    assert calls == [1] and result["messages_discarded"] == 1
+    assert calls == [1] and result["messages_discarded"] == 0
     assert result["messages_resumed"] == 0
     assert len(sent) == 1 and "Fresh retrieval 1" in sent[0]
     assert "OLD BUFFERED MESSAGE" not in sent[0]
     store = Store(tmp_path)
-    expected = "discarded_uncertain" if status == "sending" else "discarded"
-    assert (
-        store.db.execute("select status from outbox where run_id='test-run'").fetchone()[0]
-        == expected
-    )
-    assert store.pending() == []
+    expected = status
+    assert store.status()["outbox"].get(expected, 0) == 1
+    assert len(store.pending()) == 1
     store.close()
 
 
@@ -105,3 +102,6 @@ def test_delivery_outage_discards_report_and_recovery_collects_again(monkeypatch
     assert calls == [1, 2]
     assert len(sent) == 1 and "Fresh retrieval 2" in sent[0]
     assert "Fresh retrieval 1" not in sent[0]
+
+
+pytestmark = pytest.mark.usefixtures("audit_repository")

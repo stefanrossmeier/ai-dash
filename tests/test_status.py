@@ -58,3 +58,6 @@ def test_status_uses_latest_persisted_edition_per_report(tmp_path):
     assert row["selected"] == 0 and row["delivery"]["outcome"] == "not_required"
     assert store.status()["outbox"] == {"sent": 1}
     store.close()
+
+
+pytestmark = pytest.mark.usefixtures("audit_repository")

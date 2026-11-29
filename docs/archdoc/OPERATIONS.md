@@ -83,8 +83,8 @@ Delayed manual runs use the most recent scheduled interval, not a multi-day back
 | Reddit | 16 hours at 08:30; 12 at 18:30 |
 | Tech press | 16 hours at 09:15; 12 at 19:15 |
 
-X and YouTube intentionally repeat eligible items across overlapping editions.
-Other reports use delivery history. Feed length and publisher availability can
+All reports evaluate their configured window independently of stored editions.
+Eligible items can repeat across overlapping editions. Feed length and publisher availability can
 still cause missed items; windows do not create a durable discovery queue.
 
 ## Health and diagnostics
@@ -109,28 +109,27 @@ client notifications. No dedicated operator alert destination is built in.
 
 ## Recovery and backups
 
-Back up the source revision, private application state/artifacts, owned Windmill
-PostgreSQL database, runtime configuration/profile and gateway state through its
-own supported backup procedure. Use SQLite's backup API or stop writers; copying
-only `state.sqlite` while WAL writes continue is not a consistent backup. Restrict
-backup access because SQLite contains channel destinations and message bodies.
+Back up the source revision, private Git backing repository, runtime secrets/profile,
+owned Windmill PostgreSQL database and gateway state using its supported procedure.
+The backing repository contains channel destinations and message bodies. Keep it
+private and use its own repository-scoped deploy key. It is the sole report-data
+store; no application SQLite database or legacy X cache/budget remains. See the
+[Git deployment procedure](../DEPLOYMENT.md#git-backing-repository).
 
-Fresh runs discard older unsent messages, retaining `discarded` or
-`discarded_uncertain` audit status. They do not replay buffered news. Successful
-acknowledgements remain. Inspect the Telegram channel when an acknowledgement is
-uncertain; do not relabel it sent without evidence. Partial editions reserve all
-their stories in history once one part is sent; per-story delivery tracking is
-not implemented.
+Fresh runs ignore all old delivery records and never replay buffered news. Caught
+failures record discarded parts; hard crashes retain pending/uncertain receipts
+for operator inspection. Inspect the channel before resolving uncertainty. No
+receipt, artifact date or Git commit affects report content, cadence or lookback.
 
 Reuse the logical inference run/request ID after interruption. Recover retained
 results and inspect gateway usage/exposure before considering another request.
 Explicit pre-dispatch input limits can split ranking/summary batches; unrelated
 errors and unknown outcomes do not take that path. Never clear private ledgers,
-delivery history or old X accounting to regain allowance.
+gateway accounting to regain allowance.
 
 For upgrades, verify a clean checkout, record the prior commit, back up state,
 deploy a reviewed commit and compare installed source, schedule states, readiness
-and history continuity. A fleet backup/restore drill and service-level objectives
+and backing-repository synchronization. A fleet backup/restore drill and service-level objectives
 remain operator work; this repository does not automate them end to end.
 
 Use the current public repository directly for development and deployment.

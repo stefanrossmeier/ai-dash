@@ -1,0 +1,6 @@
+# Private Git audit sink. Never consulted for selection or report timing.
+remote_url: git@github.com:stefanrossmeier/ai-dash-data.git
+branch: main
+path: ../ai-dash-data
+deploy_key_file: /run/ai-dash-secrets/data_repo_deploy_key
+known_hosts_file: /run/ai-dash-secrets/github_known_hosts

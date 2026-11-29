@@ -23,22 +23,22 @@ also renders messages to stderr. Configuration/runtime errors return exit code 1
 | Command | Effect |
 | --- | --- |
 | `validate` | Validate source/report configuration and print counts; no source requests |
-| `collect --report ID` | Retrieve sources and coverage; no model inference or delivery |
-| `preview --report ID` | Build and render without delivery-history writes; inference can cost money |
+| `collect --report ID` | Retrieve and push sources/coverage; no model inference or delivery |
+| `preview --report ID` | Build/render and push preview diagnostics; no delivery; inference can cost money |
 | `run --report ID` | Lock state, collect/build, persist, then deliver; inference can cost money |
 | `status` | Inspect latest persisted selection/delivery outcomes, report warnings and edition/outbox counts |
 | `check-telegram` | Check bot, channel and posting permission without sending |
 | `resolve-delivery --run-id ID --part N --resolution sent\|pending` | Resolve a still-`sending` outbox entry manually |
 
 Common options: `--config`, `--reports`, `--prompt`, `--data-dir`, `--gateway-url`,
-`--output`, `--no-x` and `--example`. `--run-id` identifies a delivery-resolution
+`--storage-config`, `--output`, `--no-x` and `--example`. `--run-id` identifies a delivery-resolution
 record; inference identity is supplied through `AI_DASH_RUN_ID` or Windmill job
 environment, not that flag. `--example` can send an otherwise quiet report when
 used with `run`.
 
 `resolve-delivery` cannot modify already-discarded rows. Marking a still-uncertain
 row pending does not authorize the next `run` to replay it: fresh-only processing
-discards old unsent rows. Inspect the channel before resolving uncertainty.
+ignores old delivery records. Inspect the channel before resolving uncertainty.
 
 Contract source: [src/ai_dash/cli.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/cli.py) and the entry point in
 [pyproject.toml](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/pyproject.toml). Operator and Windmill are the CLI consumers;
@@ -71,7 +71,11 @@ IDs are checked. Slots use `HH:MM` in the configured timezone. A report has no
 independent `freshness_hours` override: its window follows its slots. Source-level
 settings still support a freshness value for direct internal collection.
 
-`AI_DASH_HOME` locates checkout assets. `AI_DASH_DATA_DIR` locates private state.
+`AI_DASH_HOME` locates checkout assets. `config/storage.yaml` configures the private
+Git backing remote, branch, checkout path and SSH file references. Select a config
+with `--storage-config` or `AI_DASH_STORAGE_CONFIG`; override its checkout path with
+`--data-dir` or `AI_DASH_DATA_DIR`. The old `history_days` and `omit_delivered` fields
+are removed and rejected. No report reads historical data or derives timing from Git.
 Telegram and gateway credentials support private `_FILE` settings; direct token
 environment values are also supported by the CLI/client. Reddit uses three
 private regular files and checks permissions, symlinks and length. Prefer files
@@ -105,9 +109,10 @@ curation and repository updates. Items can retain a `linked_url` for primary
 article hydration while their canonical Reddit discussion URL and submission
 timestamp remain unchanged.
 
-SQLite outbox states include `pending`, `sending`, `sent`, `discarded` and
-`discarded_uncertain`. JSON artifacts do not include the destination, but SQLite
-edition records do; keep the entire state directory private. Gateway metadata and
+JSON delivery states include `pending`, `sending`, `sent`, `discarded` and
+`discarded_uncertain`. Artifact JSON does not include the destination, but delivery
+records do; keep the entire backing repository private. Each state change is
+committed and pushed. Reports use only the outbox created in the current run. Gateway metadata and
 source excerpts are also operational data, not automatically sanitized exports.
 
 Presentation uses plain text, disables link previews and splits at story

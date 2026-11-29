@@ -31,7 +31,6 @@ class Report(Model):
     min_novelty: int | None = Field(default=None, ge=0, le=100)
     min_quality: int | None = Field(default=None, ge=0, le=100)
     min_tier: int | None = Field(default=None, ge=1, le=5)
-    omit_delivered: bool | None = None
     reject_routine_updates: bool | None = None
     ranking_prompt: str | None = None
 
@@ -99,8 +98,6 @@ def select_report(
         value = getattr(report, gate)
         if value is not None:
             data[gate] = value
-    if report.omit_delivered is not None:
-        data["omit_delivered"] = report.omit_delivered
     if report.reject_routine_updates is not None:
         data["reject_routine_updates"] = report.reject_routine_updates
     if report.ranking_prompt is not None:

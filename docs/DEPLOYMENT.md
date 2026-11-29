@@ -44,7 +44,9 @@ Inference uses the dedicated authenticated LLM gateway. Normal X retrieval uses
 free Nitter RSS; ranking/consolidation still use paid chat inference. The copied
 ranking gateway and dormant paid-X service have been retired. The paid-X removal
 is a separate Git commit so its prior implementation remains discoverable.
-Private historical X budgets/audits are retained, not reset or republished.
+The old application SQLite files, X budgets/caches and private data directories are
+retired. The backing-store cutover starts fresh without importing existing data.
+Gateway accounting and Windmill orchestration databases have independent lifecycles.
 
 The worker uses `AI_DASH_GATEWAY_URL` and `AI_DASH_GATEWAY_TOKEN_FILE`. Standalone
 CLI commands default to port 18182; override the URL as appropriate. There is no
@@ -57,7 +59,7 @@ a fresh paid attempt automatically. Result recovery requires gateway result
 retention. Inspect gateway `/v1/usage` with the project token for cost/exposure.
 
 Deploy the application with `scripts/deploy-vps.sh`, preserving runtime secrets,
-application state, schedule enablement and the database. Provision its gateway
+the configured Git backing checkout, schedule enablement and the Windmill database. Provision its gateway
 independently from the reviewed release and attach the application worker to the
 owned internal gateway network. Use authenticated readiness checks before enabling
 jobs. Never run `down -v` or delete accounting state to regain allowance.
@@ -68,10 +70,46 @@ frequent reports use the preceding interval plus two hours. Uneven schedules and
 daylight-saving changes use the actual preceding interval. X and YouTube use the
 same policy. There is no multi-day catch-up window.
 
-Unsent editions are retained for audit as `discarded` or `discarded_uncertain`.
-They are never replayed on a subsequent run. Each run discards any interrupted
-send before checking Telegram and retrieving fresh data. Successful messages
-remain in delivery history. A failed send still marks the run failed for monitoring.
+Each run reads only its newly created delivery record. Older unsent editions are
+never replayed or consulted. A caught send failure records `discarded` or
+`discarded_uncertain`; a killed process can leave `pending` or `sending` audit
+records for operator inspection. A failed send marks the run failed for monitoring.
+No report uses delivery history for selection, novelty, suppression or timing.
+
+## Git backing repository
+
+Configure `config/storage.yaml`: `remote_url`, `branch`, `path`, `deploy_key_file`,
+and `known_hosts_file`. `--storage-config` or `AI_DASH_STORAGE_CONFIG` selects another
+file; `--data-dir` or `AI_DASH_DATA_DIR` overrides the checkout path. The deployment
+binds `AI_DASH_DATA_SOURCE` there and uses the same remote/branch configuration.
+The configured instance uses the private `stefanrossmeier/ai-dash-data` repository.
+
+Provision an SSH deploy key with write access to that repository only, as
+`data_repo_deploy_key` in the ai-dash secrets directory. The deploy script installs
+the pinned public GitHub host key from `deploy/github_known_hosts`, clones the
+configured branch into an empty data path, and mounts both SSH files read-only
+into the application worker. Override `AI_DASH_DATA_REPO_KEY_SOURCE` and
+`AI_DASH_DATA_REPO_HOSTS_SOURCE` for other host locations. Host and container need
+Git and OpenSSH; the worker image installs them. No other project credentials are used.
+
+The data layout is `artifacts/YYYY/MM/DD/RUN.json` (immutable report),
+`deliveries/RUN.json` (destination, message bodies and acknowledgement states),
+`collections/` (raw collection and failure diagnostics), and `previews/` (manual
+preview artifacts). The OS lock is untracked coordination, not stored report data.
+A commit and successful push precede Telegram delivery. `sending` is pushed before
+each send and `sent` plus message ID afterward. Failed pushes fail the run. Git
+rejects divergent remote history rather than automatically merging audit data.
+Inspect and synchronize the checkout manually before retrying. Failed local
+commits can be pushed on recovery; they never authorize replay of buffered news.
+Only an explicit `status` or `resolve-delivery` command reads historical records.
+
+`collect` and `preview` also persist their results to the backing repository;
+`--output` is an optional additional export. They do not deliver Telegram messages.
+`validate` checks config without opening Git or making network requests. There is
+no SQLite backend, compatibility fallback, migration or delivery-history filter.
+Fresh installation requires an existing remote branch, which can contain a README.
+The cutover removes the old application data only; preserve independently owned
+Windmill scheduling state, gateway ledgers and active secrets.
 
 The default client input allowance is 262144. The client uses
 `AI_DASH_GATEWAY_INPUT_LIMIT` (default 262144) with framing headroom to split

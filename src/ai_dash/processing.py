@@ -46,11 +46,9 @@ def identity(url: str) -> str:
     return hashlib.sha256(canonical_url(url).encode()).hexdigest()[:24]
 
 
-def deduplicate(
-    items: list[Item], start: datetime, end: datetime, history: list[dict]
-) -> list[Item]:
-    urls = {canonical_url(x["url"]) for x in history}
-    titles = {title_identity(x["title"], x["url"]) for x in history}
+def deduplicate(items: list[Item], start: datetime, end: datetime) -> list[Item]:
+    urls: set[str] = set()
+    titles: set[tuple[str, str]] = set()
     result = []
     for item in sorted(
         items, key=lambda x: (x.priority != "P1", -len(x.text), -x.published_at.timestamp())
@@ -69,12 +67,11 @@ def rank(
     settings: Settings,
     gateway: Gateway,
     prompt: Path,
-    history: list[dict],
     *,
     audit: list[dict] | None = None,
 ) -> list[Story]:
     audit = audit if audit is not None else []
-    stories = evaluate(items, settings, gateway, prompt, history, audit)
+    stories = evaluate(items, settings, gateway, prompt, audit)
     # Batch scores are provisional. Compare every qualifying representation together
     # before caps; an early weak source must not suppress a later primary source.
     if len(stories) > 1:

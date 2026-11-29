@@ -45,7 +45,7 @@ def _idempotency_key(payload: Mapping[str, object]) -> str:
 class Gateway:
     """Client for ai-dash's independently deployed LLM gateway."""
 
-    def __init__(self, url: str, data_dir: Path | None = None, timezone: str = "Europe/Berlin"):
+    def __init__(self, url: str):
         self.url = url.rstrip("/")
         self.token = _gateway_token()
         self.traces: list[dict] = []

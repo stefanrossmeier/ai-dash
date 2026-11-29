@@ -83,7 +83,7 @@ def test_large_pool_is_compact_source_neutral_and_only_finalists_get_summaries(t
         for n in range(372)
     ]
     gateway = FakeImpactRanker()
-    stories = rank(items, Settings(sources=[], max_stories=5), gateway, prompt, [])
+    stories = rank(items, Settings(sources=[], max_stories=5), gateway, prompt)
     scoring = [
         json.loads(c["messages"][1]["content"])["candidates"]
         for c in gateway.calls
@@ -118,7 +118,7 @@ def test_rejected_pool_has_no_consolidation_or_summary_cost(tmp_path):
         text="A minor UI change. " * 20,
     )
     gateway = FakeImpactRanker(score=35)
-    assert rank([item], Settings(sources=[]), gateway, prompt, []) == []
+    assert rank([item], Settings(sources=[]), gateway, prompt) == []
     assert [c["purpose"] for c in gateway.calls] == ["ai-news-ranking"]
 
 
@@ -144,7 +144,7 @@ def test_shortlist_summary_validation_cannot_add_or_omit_items(tmp_path):
             return super().request(route, body)
 
     with pytest.raises(ValueError, match="summaries omitted"):
-        rank([item], Settings(sources=[]), BadSummary(), prompt, [])
+        rank([item], Settings(sources=[]), BadSummary(), prompt)
 
 
 def test_model_and_threshold_config_are_independent_and_explicit():

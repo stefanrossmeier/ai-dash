@@ -43,7 +43,7 @@ history. These drive separate service ownership, structured records and a durabl
 outbox. They do not establish an availability or factual-accuracy guarantee.
 
 Hard implementation constraints are Python 3.12+, POSIX file locking, a single
-shared SQLite state directory, Telegram message size/acknowledgement semantics,
+shared Git backing checkout, Telegram message size/acknowledgement semantics,
 Windmill's job environment and a separately authenticated gateway. See
 [pyproject.toml](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/pyproject.toml), [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/storage.py) and
 [src/ai_dash/presentation.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/presentation.py). Component licensing is a separate
@@ -67,17 +67,16 @@ links without changing the discussion identity or submission timestamp. Its own
 editorial prompt admits worthwhile community discussion and attributed claims;
 it does not require every post to independently establish a scientific result.
 
-Model-backed reports deduplicate recent/history items, require evidence, evaluate
+Model-backed reports deduplicate items within the configured window, require evidence, evaluate
 bounded candidate batches, apply deterministic impact gates, consolidate events,
 apply caps and summarize only finalists. Schema/ID checks reject missing or
 invented candidate slots. The YouTube branch lists dated uploads newest first
-without hydration or LLM inference; it deliberately ignores delivery history to
-show the rolling window again.
+without hydration or LLM inference. All reports ignore historical delivery data.
 
-`pipeline.run` holds an exclusive process lock, discards old unsent outbox entries,
-checks Telegram posting permission and builds a fresh artifact. Persistence writes
-and fsyncs an immutable JSON file before inserting the edition/outbox in SQLite.
-Delivery only follows persistence. A failed send discards its unsent parts and
+`pipeline.run` holds an exclusive process lock, checks Telegram posting permission
+and builds a fresh artifact. Persistence fsyncs immutable JSON and a new delivery
+record, then commits and pushes to the configured private Git repository.
+Delivery follows a successful push and reads only the new record. A failed send discards its unsent parts and
 fails the run; the next run collects again. Date windows, scores, coverage,
 selection reasons and model traces remain in private artifacts/checkpoints.
 
@@ -95,7 +94,7 @@ recovery procedures belong to [operations](OPERATIONS.md).
 | State | Owner and invariant |
 | --- | --- |
 | Source/report/prompt files | Versioned application policy; no credential values |
-| SQLite `editions` and `outbox` | Private state; WAL/full synchronization; delivery status retained |
+| Git-backed JSON delivery records | Private audit state; push before send and after acknowledgement |
 | JSON artifacts | Exclusive-create immutable output; never used as a public data feed automatically |
 | Collection checkpoints | Replaceable private diagnostics, including failed selection evidence |
 | Gateway receipts/ledger | Independent gateway deployment; never reset to regain allowance |
@@ -106,12 +105,13 @@ Publishers own source assertions; model outputs and collection caches are
 transient inputs until captured in a private artifact/checkpoint. AI Dash owns
 its selection and delivery records, not upstream facts. Gateway and Windmill state
 are authoritative in their services, not reconstructible from the application
-SQLite file. State evidence: [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/storage.py),
+Git audit repository. State evidence: [src/ai_dash/storage.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/storage.py),
 [src/ai_dash/pipeline.py](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/src/ai_dash/pipeline.py) and [deploy/compose.ai-dash.yaml](https://github.com/stefanrossmeier/ai-dash/blob/f5fd37128a569a908f31f21e2ae07047ea25b4cf/deploy/compose.ai-dash.yaml).
 
-An artifact file can survive a subsequent failed SQLite insert as an orphan; file
-and database writes are not a distributed transaction. The lock and SQLite model
-support a single writer/instance, not distributed active-active operation.
+Local commits can survive a failed remote push; a later sync pushes them without
+replaying their reports. Git and Telegram are not a distributed transaction. The
+lock and Git model support a single writer/instance. Divergent remote history
+fails closed; it is never automatically merged or used to select report windows.
 
 ## Cross-cutting validation, trust and network boundaries
 
@@ -142,10 +142,9 @@ There is no end-user UI, hosted multi-user service or built-in feedback loop.
 
 Exactly-once Telegram delivery is impossible across a lost acknowledgement. An
 uncertain send is retained as `discarded_uncertain`; some stories may already have
-reached Telegram. History currently reserves every story of an edition with at
-least one acknowledged part, so an unsent part of a partial edition can suppress
-its stories until the history window expires. This behavior remains explicit and
-is not a claim of per-story delivery recovery.
+reached Telegram. A killed process can retain `sending` for operator inspection.
+Stored editions never suppress stories or influence report timing. Git is an audit
+sink; report inputs are live sources and versioned configuration.
 
 Gateway recovery uses stable run/request identities. Only explicit pre-dispatch
 input-limit rejection permits ranking/summary batch splitting. Unknown provider

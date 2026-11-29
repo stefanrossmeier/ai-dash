@@ -88,7 +88,6 @@ def evaluate(
     settings: Settings,
     gateway: Gateway,
     prompt: Path,
-    history: list[dict],
     audit: list[dict],
 ) -> list[Story]:
     stories = []
@@ -123,7 +122,6 @@ def evaluate(
                         "role": "user",
                         "content": json.dumps(
                             {
-                                "already_covered": [{"title": h["title"]} for h in history[-120:]],
                                 "candidates": candidates,
                             }
                         ),

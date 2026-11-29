@@ -39,8 +39,6 @@ def test_reports_use_disjoint_sources_and_fourteen_high_frequency_x_accounts():
     }
     # The X report re-delivers still-relevant stories and lets the composite
     # score decide on routine-labelled items; company keeps both gates.
-    assert groups["x_major"].omit_delivered is False
-    assert groups["company"].omit_delivered is True
     assert groups["x_major"].reject_routine_updates is False
     assert groups["company"].reject_routine_updates is True
     sets = [{s.id for s in g.sources} for g in groups.values()]
@@ -96,7 +94,6 @@ def test_empty_successful_x_search_is_quiet_report_not_outage(monkeypatch, tmp_p
         Settings(sources=[], x_enabled=True, report_id="x_major", send_empty=True),
         Gateway("http://unused"),
         tmp_path / "unused",
-        [],
     )
     assert not a.stories and len(render(a, "Europe/Berlin")) == 1
 

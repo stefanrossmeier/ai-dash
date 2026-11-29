@@ -13,14 +13,13 @@ from ai_dash.models import Artifact, Settings, Story
 from ai_dash.presentation import render
 from ai_dash.processing import deduplicate, rank
 from ai_dash.retrieval import collect
-from ai_dash.storage import Store, exclusive
+from ai_dash.storage import StorageConfig, Store, exclusive
 
 
 def build(
     settings: Settings,
     gateway: Gateway,
     prompt: Path,
-    history: list[dict],
     *,
     no_x: bool = False,
     checkpoint: Path | None = None,
@@ -49,7 +48,7 @@ def build(
         raise RuntimeError("no source produced dated items; refusing an empty successful edition")
     if settings.no_llm:
         candidates = sorted(
-            deduplicate(raw, start, now, []),
+            deduplicate(raw, start, now),
             key=lambda item: item.published_at,
             reverse=True,
         )
@@ -58,11 +57,11 @@ def build(
         ]
         traces = []
     else:
-        candidates = deduplicate(raw, start, now, history)
+        candidates = deduplicate(raw, start, now)
         candidates, hydration_log = hydrate(candidates, settings)
         selection_log.extend(hydration_log)
         # Linked articles must pass the window again using their verified publisher dates.
-        candidates = deduplicate(candidates, start, now, history)
+        candidates = deduplicate(candidates, start, now)
         evidence = [i for i in candidates if len(i.text.strip()) >= 80]
         selection_log.extend(
             {"stage": "evidence", "id": i.id, "status": "insufficient_evidence"}
@@ -70,7 +69,7 @@ def build(
             if i not in evidence
         )
         try:
-            stories = rank(evidence, settings, gateway, prompt, history, audit=selection_log)
+            stories = rank(evidence, settings, gateway, prompt, audit=selection_log)
         finally:
             if checkpoint is not None:
                 data = json.loads(checkpoint.read_text())
@@ -104,7 +103,7 @@ def build(
         "items_dated": len(raw),
         "items_24h": sum(now - timedelta(hours=24) <= i.published_at < now for i in raw),
         "items_in_window": sum(start <= i.published_at < now for i in raw),
-        "candidates_unseen": len(candidates),
+        "candidates_deduplicated": len(candidates),
         "candidates_evidenced": 0 if settings.no_llm else len(evidence),
         "candidates_ranked": sum(r["stage"] == "ranking" and "id" in r for r in selection_log),
         "candidates_policy_rejected": sum(r.get("status") == "rejected" for r in selection_log),
@@ -151,29 +150,19 @@ def run(
     destination: str,
     *,
     no_x: bool = False,
+    storage_config: StorageConfig | None = None,
 ) -> dict:
     with exclusive(data_dir):
-        store = Store(data_dir)
+        store = Store(data_dir, storage_config)
         try:
-            discarded = store.discard_unsent()
             telegram.check(destination)
-            # The x_major once-per-day delivery guard was a leftover from the
-            # single-slot era: with three daily slots it would let only the
-            # first edition deliver and silently skip 11:45 and 19:45. Removed
-            # entirely - every slot delivers; repetition across a day's
-            # editions is accepted by design.
-            history = (
-                store.history(datetime.now(UTC), settings.history_days)
-                if settings.omit_delivered
-                else []
-            )
+            (data_dir / "collections").mkdir(exist_ok=True)
             artifact = build(
                 settings,
                 gateway,
                 prompt,
-                history,
                 no_x=no_x,
-                checkpoint=data_dir / f"collection-{settings.report_id}-latest.json",
+                checkpoint=data_dir / "collections" / f"{settings.report_id}-latest.json",
             )
             messages = render(artifact, settings.timezone)
             path = store.persist(artifact, messages, destination)
@@ -189,9 +178,11 @@ def run(
                 "artifact_path": str(path),
                 "messages_sent": sent,
                 "messages_resumed": 0,
-                "messages_discarded": discarded,
+                "messages_discarded": 0,
                 "stats": artifact.stats,
                 "health_warnings": artifact.health_warnings,
             }
         finally:
+            # Preserve collection/ranking diagnostics even when generation fails.
+            store.sync("data: persist collection diagnostics")
             store.close()

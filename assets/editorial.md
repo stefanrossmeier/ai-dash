@@ -70,6 +70,6 @@ Calibration anchors:
   because they list many launches. Prefer the distinct underlying developments.
 
 date_basis denotes publication, submission, curation or repository_update. Neither
-activity nor an old model card establishes a new release. Already-covered events
-are supplied as context; repetitions have low novelty. A materially new follow-up
-may qualify. Do not invent facts to get a candidate across a threshold.
+activity nor an old model card establishes a new release. Judge novelty from the
+supplied evidence in this edition. Do not invent facts to get a candidate across
+a threshold.
