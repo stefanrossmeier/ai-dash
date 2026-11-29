@@ -146,3 +146,11 @@ the worker; the operator does not need direct host access to the protected file.
 The check verifies readiness and infrastructure, not paid inference quality or
 Telegram notification delivery. Registration preserves existing schedule states;
 new schedules default to disabled until explicitly enabled with bot preflight.
+
+`ai-dash status` is a read-only inspection of the Git checkout's audit JSON. It does
+not fetch/push, require SSH credentials, acquire the report-writer lock, or change
+state. It remains available during an active report run. Missing or malformed
+audit data fails the check instead of pretending the store is healthy. Health
+monitors should evaluate the latest delivery per report (`reports`), alongside
+Windmill's latest completed flow results, rather than treating all historical
+`outbox`/`unresolved` totals as a delivery backlog. Reports never read this projection.

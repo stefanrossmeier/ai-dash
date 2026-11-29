@@ -137,3 +137,11 @@ records, but this is not a general migration or future-version rejection scheme.
 **Missing:** a formal schema migration/deprecation policy. There is no declared
 stable library extension API, event bus or independently versioned inbound service
 contract. External gateway/provider schemas and policy are owned elsewhere.
+
+`ai-dash status` is a read-only inspection of the Git checkout's audit JSON. It does
+not fetch/push, require SSH credentials, acquire the report-writer lock, or change
+state. It remains available during an active report run. Missing or malformed
+audit data fails the check instead of pretending the store is healthy. Health
+monitors should evaluate the latest delivery per report (`reports`), alongside
+Windmill's latest completed flow results, rather than treating all historical
+`outbox`/`unresolved` totals as a delivery backlog. Reports never read this projection.

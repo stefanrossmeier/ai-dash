@@ -15,7 +15,7 @@ from ai_dash.pipeline import build, run
 from ai_dash.presentation import render
 from ai_dash.reports import load_reports, select_report
 from ai_dash.retrieval import collect
-from ai_dash.storage import Store, exclusive, load_storage, write_json
+from ai_dash.storage import Store, exclusive, inspect_status, load_storage, write_json
 
 
 def secret(name: str) -> str:
@@ -74,7 +74,9 @@ def main() -> int:
             result = Telegram(secret("AI_DASH_TELEGRAM_TOKEN")).check(
                 secret("AI_DASH_TELEGRAM_CHAT_ID")
             )
-        elif args.command in {"status", "resolve-delivery"}:
+        elif args.command == "status":
+            result = inspect_status(args.data_dir)
+        elif args.command == "resolve-delivery":
             with exclusive(args.data_dir):
                 store = Store(args.data_dir, storage)
                 try:

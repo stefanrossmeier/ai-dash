@@ -226,54 +226,62 @@ class Store:
         self.mark(run_id, part, state)
 
     def status(self) -> dict:
-        # Operator-only projection: never used by report generation or cadence.
-        reports, outbox, unresolved = {}, Counter(), []
-        rows = []
-        for path in (self.root / "deliveries").glob("*.json"):
-            row = json.loads(path.read_text())
-            artifact = Artifact.model_validate_json((self.root / row["artifact"]).read_text())
-            rows.append((artifact, row))
-        for artifact, row in sorted(rows, key=lambda x: x[0].created_at, reverse=True):
-            states = dict(Counter(p["status"] for p in row["parts"]))
-            outbox.update(states)
-            unresolved.extend(
-                {"run_id": row["run_id"], "part": n, "status": p["status"]}
-                for n, p in enumerate(row["parts"])
-                if p["status"] in {"pending", "sending"}
-            )
-            if artifact.report_id in reports:
-                continue
-            parts, acknowledged = sum(states.values()), states.get("sent", 0)
-            if states.get("sending", 0) or states.get("discarded_uncertain", 0):
-                outcome = "uncertain"
-            elif parts and acknowledged == parts:
-                outcome = "acknowledged"
-            elif acknowledged:
-                outcome = "partial"
-            elif states.get("pending", 0):
-                outcome = "pending"
-            elif parts:
-                outcome = "discarded"
-            else:
-                outcome = "missing" if artifact.stories else "not_required"
-            reports[artifact.report_id] = {
-                "run_id": artifact.run_id,
-                "created_at": artifact.created_at.isoformat(),
-                "example": artifact.example,
-                "candidates": len(artifact.candidates),
-                "selected": len(artifact.stories),
-                "selection_outcome": "selected" if artifact.stories else "no_qualifying_stories",
-                "delivery": {
-                    "outcome": outcome,
-                    "parts": parts,
-                    "acknowledged": acknowledged,
-                    "states": states,
-                },
-                "health_warnings": artifact.health_warnings,
-            }
-        return {
-            "reports": reports,
-            "editions": len(rows),
-            "outbox": dict(outbox),
-            "unresolved": unresolved,
+        return inspect_status(self.root)
+
+
+def inspect_status(root: Path) -> dict:
+    """Read audit JSON without locks, Git/network calls, credentials or state writes."""
+    root = root.resolve()
+    if not (root / ".git").exists():
+        raise RuntimeError("backing repository must be cloned before inspection")
+    # Operator-only projection: never used by report generation or cadence.
+    reports, outbox, unresolved = {}, Counter(), []
+    rows = []
+    for path in (root / "deliveries").glob("*.json"):
+        row = json.loads(path.read_text())
+        artifact = Artifact.model_validate_json((root / row["artifact"]).read_text())
+        rows.append((artifact, row))
+    for artifact, row in sorted(rows, key=lambda x: x[0].created_at, reverse=True):
+        states = dict(Counter(p["status"] for p in row["parts"]))
+        outbox.update(states)
+        unresolved.extend(
+            {"run_id": row["run_id"], "part": n, "status": p["status"]}
+            for n, p in enumerate(row["parts"])
+            if p["status"] in {"pending", "sending"}
+        )
+        if artifact.report_id in reports:
+            continue
+        parts, acknowledged = sum(states.values()), states.get("sent", 0)
+        if states.get("sending", 0) or states.get("discarded_uncertain", 0):
+            outcome = "uncertain"
+        elif parts and acknowledged == parts:
+            outcome = "acknowledged"
+        elif acknowledged:
+            outcome = "partial"
+        elif states.get("pending", 0):
+            outcome = "pending"
+        elif parts:
+            outcome = "discarded"
+        else:
+            outcome = "missing" if artifact.stories else "not_required"
+        reports[artifact.report_id] = {
+            "run_id": artifact.run_id,
+            "created_at": artifact.created_at.isoformat(),
+            "example": artifact.example,
+            "candidates": len(artifact.candidates),
+            "selected": len(artifact.stories),
+            "selection_outcome": "selected" if artifact.stories else "no_qualifying_stories",
+            "delivery": {
+                "outcome": outcome,
+                "parts": parts,
+                "acknowledged": acknowledged,
+                "states": states,
+            },
+            "health_warnings": artifact.health_warnings,
         }
+    return {
+        "reports": reports,
+        "editions": len(rows),
+        "outbox": dict(outbox),
+        "unresolved": unresolved,
+    }

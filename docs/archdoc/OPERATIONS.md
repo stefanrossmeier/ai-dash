@@ -161,3 +161,11 @@ worker, inherited image advisories and permitted upstream image modification/
 distribution route. The [publication review](../PUBLICATION.md) scopes that evidence;
 a successful deployment does not establish image-release approval. This document
 records repository procedures, not the result of a particular live deployment.
+
+`ai-dash status` is a read-only inspection of the Git checkout's audit JSON. It does
+not fetch/push, require SSH credentials, acquire the report-writer lock, or change
+state. It remains available during an active report run. Missing or malformed
+audit data fails the check instead of pretending the store is healthy. Health
+monitors should evaluate the latest delivery per report (`reports`), alongside
+Windmill's latest completed flow results, rather than treating all historical
+`outbox`/`unresolved` totals as a delivery backlog. Reports never read this projection.

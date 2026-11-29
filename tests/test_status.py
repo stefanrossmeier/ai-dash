@@ -61,3 +61,39 @@ def test_status_uses_latest_persisted_edition_per_report(tmp_path):
 
 
 pytestmark = pytest.mark.usefixtures("audit_repository")
+
+
+def test_status_is_read_only_even_while_writer_holds_lock(tmp_path, monkeypatch, capsys):
+    from ai_dash.cli import main
+    from ai_dash.storage import exclusive, inspect_status
+
+    store = Store(tmp_path)
+    store.persist(artifact(), ["PRIVATE_MESSAGE"], "PRIVATE_DESTINATION")
+    store.mark("test-run", 0, "sent", 123)
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("read-only status attempted a Git/network operation")
+
+    monkeypatch.setattr("ai_dash.storage.subprocess.run", forbidden)
+    monkeypatch.setattr("sys.argv", ["ai-dash", "status", "--data-dir", str(tmp_path)])
+    with exclusive(tmp_path):
+        assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["reports"]["legacy"]["delivery"]["outcome"] == "acknowledged"
+    assert "PRIVATE_MESSAGE" not in json.dumps(result)
+    assert "PRIVATE_DESTINATION" not in json.dumps(result)
+    after = {
+        p.relative_to(tmp_path): p.read_bytes()
+        for p in tmp_path.rglob("*")
+        if p.is_file() and p.name != "pipeline.lock"
+    }
+    assert after == {p: v for p, v in before.items() if p.name != "pipeline.lock"}
+    assert inspect_status(tmp_path) == result
+
+
+def test_status_missing_repository_fails_instead_of_reporting_empty(tmp_path):
+    from ai_dash.storage import inspect_status
+
+    with pytest.raises(RuntimeError, match="cloned before inspection"):
+        inspect_status(tmp_path / "missing")
