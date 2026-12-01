@@ -185,3 +185,9 @@ docker exec ai-dash-windmill_worker_aidash-1 /opt/ai-dash/.venv/bin/ai-dash \
 This inspects an existing artifact without source requests, inference or delivery.
 Use `status` for delivery acknowledgements. Future research ranking uses the
 research-discovery policy; do not infer a new release date from repository activity.
+
+## Daily dependency and image review
+
+See [security review](../SECURITY_REVIEW.md) for daily GitHub Actions scheduling,
+static locked-wheel checks, candidate worker image scans, evidence and limitations.
+These jobs are independent of Windmill, private runtime state and model inference.
