@@ -35,3 +35,7 @@ docs/X_REPORT_FIX.md
 docs/hermes-sources.md
 docs/archdoc
 docs/evidence/impact-ranking-calibration-2026-11-15.json
+
+.github/workflows/security.yml
+docs/SECURITY_REVIEW.md
+docs/security-review-third-party-MIT.txt

@@ -26,3 +26,8 @@ Python dependency scan does not establish a clean container image.
 See [publication readiness](docs/PUBLICATION.md) for the dated scan scope and
 remaining release gates. No container is represented as security-approved by the
 source license or by an offline test pass.
+
+## Automated daily review
+
+See [the workflow guide](docs/SECURITY_REVIEW.md) for dependency and container
+review coverage, schedule, failure handling and evidence artifacts.
