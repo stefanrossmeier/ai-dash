@@ -118,8 +118,20 @@ store; no application SQLite database or legacy X cache/budget remains. See the
 
 Fresh runs ignore all old delivery records and never replay buffered news. Caught
 failures record discarded parts; hard crashes retain pending/uncertain receipts
-for operator inspection. Inspect the channel before resolving uncertainty. No
-receipt, artifact date or Git commit affects report content, cadence or lookback.
+for operator inspection. Telegram retries only connect and pool-acquisition
+failures, which establish that the request could not have been accepted.
+Read/write timeouts and protocol/transport failures after sending may have reached
+Telegram; they remain `sending` or `discarded_uncertain` and are never
+automatically resent. Inspect the channel before resolving uncertainty.
+
+For an explicitly inspected lost part, use
+`ai-dash resolve-delivery --run-id RUN_ID --part N --resolution pending`. This
+operator action accepts a `discarded_uncertain` part, records its prior state and
+the re-queue action in the delivery audit JSON, then sends only that named part.
+The command requires the Telegram token. It refuses already-`sent` parts, and the
+normal `sending` guard remains in force. `--resolution sent` records operator
+confirmation for a still-`sending` part without sending again. No receipt,
+artifact date or Git commit affects report content, cadence or lookback.
 
 Reuse the logical inference run/request ID after interruption. Recover retained
 results and inspect gateway usage/exposure before considering another request.

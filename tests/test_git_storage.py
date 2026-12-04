@@ -2,6 +2,7 @@ import json
 from datetime import datetime
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from ai_dash.models import Coverage, Settings
@@ -157,3 +158,72 @@ def test_storage_configuration_rejects_legacy_backend(tmp_path):
     config.write_text("remote_url: /synthetic/remote\nsqlite: state.sqlite\n")
     with pytest.raises(ValidationError, match="sqlite"):
         load_storage(config)
+
+
+def test_cli_requeues_discarded_uncertain_part_and_flushes_only_once(
+    tmp_path, audit_repository, monkeypatch, capsys
+):
+    from ai_dash.cli import main
+
+    store = Store(tmp_path)
+    store.persist(artifact(), ["synthetic part"], "private")
+    store.mark("test-run", 0, "sending")
+    store.discard_unsent()
+    store.close()
+
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append(url)
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 321}})
+
+    monkeypatch.setenv("AI_DASH_TELEGRAM_TOKEN", "synthetic-token")
+    monkeypatch.setattr("ai_dash.delivery.httpx.post", post)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "ai-dash",
+            "resolve-delivery",
+            "--run-id",
+            "test-run",
+            "--part",
+            "0",
+            "--resolution",
+            "pending",
+            "--data-dir",
+            str(tmp_path),
+        ],
+    )
+
+    assert main() == 0
+    capsys.readouterr()
+    saved = remote_json(audit_repository, "deliveries/test-run.json")
+    assert saved["parts"][0]["status"] == "sent"
+    assert saved["parts"][0]["message_id"] == 321
+    assert len(saved["operator_actions"]) == 1
+    action = saved["operator_actions"][0]
+    assert {key: action[key] for key in ("part", "actor", "action", "from", "to")} == {
+        "part": 0,
+        "actor": "operator",
+        "action": "requeued",
+        "from": "discarded_uncertain",
+        "to": "pending",
+    }
+    assert datetime.fromisoformat(action["at"])
+    assert len(calls) == 1
+
+
+def test_resolve_rejects_acknowledged_and_unknown_delivery_parts(tmp_path, audit_repository):
+    store = Store(tmp_path)
+    store.persist(artifact(), ["synthetic part"], "private")
+    store.mark("test-run", 0, "sending")
+    store.mark("test-run", 0, "sent", 123)
+
+    with pytest.raises(ValueError, match="not awaiting"):
+        store.resolve("test-run", 0, "pending")
+    with pytest.raises(ValueError, match="unknown delivery run"):
+        store.resolve("unknown-run", 0, "pending")
+    with pytest.raises(ValueError, match="unknown delivery part"):
+        store.resolve("test-run", 1, "pending")
+    assert store.records()[0][1]["parts"][0]["status"] == "sent"
+    store.close()
