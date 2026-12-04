@@ -28,7 +28,7 @@ also renders messages to stderr. Configuration/runtime errors return exit code 1
 | `run --report ID` | Lock state, collect/build, persist, then deliver; inference can cost money |
 | `status` | Inspect latest persisted selection/delivery outcomes, report warnings and edition/outbox counts |
 | `check-telegram` | Check bot, channel and posting permission without sending |
-| `resolve-delivery --run-id ID --part N --resolution sent\|pending` | Resolve a still-`sending` outbox entry manually |
+| `resolve-delivery --run-id ID --part N --resolution sent\|pending` | Resolve a still-`sending` entry; `pending` can also re-queue a `discarded_uncertain` part and immediately flush only that part |
 
 Common options: `--config`, `--reports`, `--prompt`, `--data-dir`, `--gateway-url`,
 `--storage-config`, `--output`, `--no-x` and `--example`. `--run-id` identifies a delivery-resolution
@@ -36,9 +36,12 @@ record; inference identity is supplied through `AI_DASH_RUN_ID` or Windmill job
 environment, not that flag. `--example` can send an otherwise quiet report when
 used with `run`.
 
-`resolve-delivery` cannot modify already-discarded rows. Marking a still-uncertain
-row pending does not authorize the next `run` to replay it: fresh-only processing
-ignores old delivery records. Inspect the channel before resolving uncertainty.
+`resolve-delivery --resolution pending` requires the Telegram token and explicitly
+re-queues then flushes the named part. The delivery record retains an operator
+action with its previous state and resolution. A `sent` part cannot be re-queued;
+the command also retains the guard against a part still in `sending`. Inspect the
+channel before retrying uncertain delivery. Fresh-only processing ignores old
+delivery records, so this operator path is the only way to retry a discarded part.
 
 Contract source: [src/ai_dash/cli.py](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/src/ai_dash/cli.py) and the entry point in
 [pyproject.toml](https://github.com/stefanrossmeier/ai-dash/blob/ae485a3acac1729a8d1483d789202c7c55c91d2c/pyproject.toml). Operator and Windmill are the CLI consumers;
@@ -117,8 +120,10 @@ source excerpts are also operational data, not automatically sanitized exports.
 
 Presentation uses plain text, disables link previews and splits at story
 boundaries below Telegram's UTF-16 budget. Telegram retries explicit 429 rejection
-within bounds; transport uncertainty is not blindly retried. Bot API URLs contain
-the bot token and must never be copied into logs or public evidence.
+within bounds and retries only pre-send connect/pool-acquisition failures; failures
+after a request may have been sent remain uncertain and are not blindly retried.
+Bot API URLs contain the bot token and must never be copied into logs or public
+evidence.
 
 ## Contract evidence and compatibility gaps
 

@@ -8,6 +8,7 @@ import shlex
 import subprocess
 from collections import Counter
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -241,10 +242,39 @@ class Store:
         self.sync(f"data: delivery {run_id} part {part} {state}")
 
     def resolve(self, run_id: str, part: int, state: str):
-        pending = self.pending()
-        if not any(r == run_id and p == part and s == "sending" for r, p, _, s, _ in pending):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
+            raise ValueError("invalid run ID")
+        if state not in {"sent", "pending"}:
+            raise ValueError("resolution must be sent or pending")
+        path = self.root / "deliveries" / f"{run_id}.json"
+        if not path.is_file():
+            raise ValueError("unknown delivery run")
+        row = json.loads(path.read_text())
+        if part < 0 or part >= len(row["parts"]):
+            raise ValueError("unknown delivery part")
+        entry = row["parts"][part]
+        previous = entry["status"]
+        allowed = (
+            previous in {"sending", "discarded_uncertain"}
+            if state == "pending"
+            else previous == "sending"
+        )
+        if not allowed:
             raise ValueError("message is not awaiting uncertain-delivery resolution")
-        self.mark(run_id, part, state)
+        row.setdefault("operator_actions", []).append(
+            {
+                "part": part,
+                "actor": "operator",
+                "action": "requeued" if state == "pending" else "resolved_as_sent",
+                "from": previous,
+                "to": state,
+                "at": datetime.now(UTC).isoformat(),
+            }
+        )
+        entry.update(status=state, message_id=None)
+        write_json(path, row)
+        self.sync(f"data: operator resolved delivery {run_id} part {part} {state}")
+        return row["destination"]
 
     def status(self) -> dict:
         return inspect_status(self.root)

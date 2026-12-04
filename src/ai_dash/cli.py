@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ai_dash.audit import inspect_review, render_review
-from ai_dash.delivery import Telegram
+from ai_dash.delivery import Telegram, flush
 from ai_dash.gateway import Gateway
 from ai_dash.models import load_settings
 from ai_dash.pipeline import build, run
@@ -90,7 +90,18 @@ def main() -> int:
                             raise ValueError(
                                 "resolution requires --run-id, --part and --resolution"
                             )
-                        store.resolve(args.run_id, args.part, args.resolution)
+                        if args.resolution == "pending":
+                            token = secret("AI_DASH_TELEGRAM_TOKEN")
+                            destination = store.resolve(args.run_id, args.part, args.resolution)
+                            store.active_run = args.run_id
+                            flush(
+                                store,
+                                Telegram(token),
+                                destination,
+                                only_part=args.part,
+                            )
+                        else:
+                            store.resolve(args.run_id, args.part, args.resolution)
                     result = store.status()
                 finally:
                     store.close()

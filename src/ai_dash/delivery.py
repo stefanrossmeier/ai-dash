@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 import time
 
 import httpx
@@ -12,11 +13,22 @@ class Telegram:
         self.base = "https://api.telegram.org/bot" + token.strip()
 
     def call(self, method: str, data: dict) -> dict:
-        try:
-            response = httpx.post(self.base + "/" + method, json=data, timeout=30)
-        except httpx.HTTPError:
-            # httpx errors include bot-token URLs. Never propagate those strings.
-            raise RuntimeError("Telegram transport failed; delivery may be uncertain") from None
+        for attempt in range(3):
+            try:
+                response = httpx.post(self.base + "/" + method, json=data, timeout=30)
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+                # Connect and pool-acquisition failures prove the request could not be accepted.
+                # Read/write/protocol failures may follow acceptance and must not be retried.
+                if attempt == 2:
+                    raise RuntimeError(
+                        "Telegram transport failed; delivery may be uncertain"
+                    ) from None
+                delay = 2 * (2**attempt)
+                time.sleep(random.uniform(delay * 0.8, delay * 1.2))
+            except httpx.HTTPError:
+                # httpx errors include bot-token URLs. Never propagate those strings.
+                raise RuntimeError("Telegram transport failed; delivery may be uncertain") from None
         try:
             result = response.json()
         except ValueError:
@@ -54,7 +66,13 @@ class RateLimited(RuntimeError):
         self.seconds = seconds
 
 
-def flush(store: Store, telegram: Telegram, destination: str) -> int:
+def flush(
+    store: Store,
+    telegram: Telegram,
+    destination: str,
+    *,
+    only_part: int | None = None,
+) -> int:
     pending = store.pending()
     if any(state == "sending" for _, _, _, state, _ in pending):
         raise RuntimeError("uncertain Telegram delivery: inspect channel and use resolve-delivery")
@@ -62,6 +80,8 @@ def flush(store: Store, telegram: Telegram, destination: str) -> int:
         raise RuntimeError("pending outbox belongs to another destination; refusing to reroute")
     sent = 0
     for run_id, part, body, _, _ in pending:
+        if only_part is not None and part != only_part:
+            continue
         for attempt in range(3):
             store.mark(run_id, part, "sending")
             try:
