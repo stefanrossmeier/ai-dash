@@ -77,7 +77,7 @@ services:
       context: ${AI_DASH_SOURCE:-..}
       dockerfile: deploy/windmill-worker.Dockerfile
       args:
-        WM_IMAGE: ${WM_IMAGE:-ghcr.io/windmill-labs/windmill:1.775.1}
+        WM_IMAGE: ${WM_WORKER_IMAGE:-ghcr.io/windmill-labs/windmill:1.899.0@sha256:a3877997739da0413f3ca64170a36b0adef9a7ed0b334601ef2768cec45bfd38}
     environment:
       <<: *worker-env
       WORKER_TAGS: aidash

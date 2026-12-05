@@ -58,7 +58,7 @@ Schedule edits belong in report config followed by workflow regeneration.
 | `AI_DASH_TELEGRAM_TOKEN_FILE`, `AI_DASH_TELEGRAM_CHAT_ID_FILE` | Independent bot and destination; required for run/check |
 | `AI_DASH_REDDIT_CLIENT_ID_FILE`, `AI_DASH_REDDIT_CLIENT_SECRET_FILE`, `AI_DASH_REDDIT_USER_AGENT_FILE` | Private credentials/contact configuration for Reddit collection |
 | `AI_DASH_RUNTIME`, `AI_DASH_SOURCE`, `AI_DASH_DATA_SOURCE`, `AI_DASH_SECRETS_SOURCE` | Deployment script inputs; separate checkout/runtime/data/secret paths |
-| `AI_DASH_GATEWAY_NETWORK`, `AI_DASH_GATEWAY_TOKEN_SOURCE`, `WM_IMAGE` | Compose gateway boundary, private token mount and upstream base |
+| `AI_DASH_GATEWAY_NETWORK`, `AI_DASH_GATEWAY_TOKEN_SOURCE`, `WM_IMAGE`, `WM_WORKER_IMAGE` | Compose gateway boundary, private token mount and upstream base |
 
 `validate` and the offline gate need no service; `collect` needs source networking;
 model-backed `preview` needs authenticated inference; `run` additionally needs
@@ -203,3 +203,9 @@ research-discovery policy; do not infer a new release date from repository activ
 See [security review](../SECURITY_REVIEW.md) for daily GitHub Actions scheduling,
 static locked-wheel checks, candidate worker image scans, evidence and limitations.
 These jobs are independent of Windmill, private runtime state and model inference.
+
+The application worker now has a separately pinned `WM_WORKER_IMAGE` base (default
+Windmill 1.899.0); server/general-worker `WM_IMAGE` no longer overrides it implicitly.
+It supports the application's shell/Python jobs and omits unused AWS, Kubernetes,
+crane/npm tools and upstream example caches. See [security review](../SECURITY_REVIEW.md)
+for the fixable High/Critical policy and unresolved upstream findings.

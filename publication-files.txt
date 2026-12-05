@@ -35,10 +35,6 @@ docs/X_REPORT_FIX.md
 docs/hermes-sources.md
 docs/archdoc
 docs/evidence/impact-ranking-calibration-2026-11-15.json
-docs/evidence/advisories
-docs/evidence/container-advisory-assessment-2026-12-03.json
-docs/evidence/container-candidate-profile-2026-12-03.json
-docs/evidence/grype-ai-dash-worker-2026-12-03.json
 
 .github/workflows/security.yml
 docs/SECURITY_REVIEW.md
