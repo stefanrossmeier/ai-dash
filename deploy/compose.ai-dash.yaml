@@ -39,7 +39,7 @@ services:
     logging: *logging
 
   windmill_server:
-    image: ${WM_IMAGE:-ghcr.io/windmill-labs/windmill:1.775.1}
+    image: ${WM_IMAGE:-ghcr.io/windmill-labs/windmill:1.899.0@sha256:a3877997739da0413f3ca64170a36b0adef9a7ed0b334601ef2768cec45bfd38}
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL}
@@ -61,7 +61,7 @@ services:
 
   # Orchestrates flows and dependency jobs independently of the application worker.
   windmill_worker:
-    image: ${WM_IMAGE:-ghcr.io/windmill-labs/windmill:1.775.1}
+    image: ${WM_IMAGE:-ghcr.io/windmill-labs/windmill:1.899.0@sha256:a3877997739da0413f3ca64170a36b0adef9a7ed0b334601ef2768cec45bfd38}
     restart: unless-stopped
     environment:
       <<: *worker-env

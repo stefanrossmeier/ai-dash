@@ -12,7 +12,7 @@ def initialize(runtime: Path):
     if not env.exists():
         password = secrets.token_hex(32)
         content = (
-            "WM_IMAGE=ghcr.io/windmill-labs/windmill:1.775.1\n"
+            "WM_IMAGE=ghcr.io/windmill-labs/windmill:1.899.0@sha256:a3877997739da0413f3ca64170a36b0adef9a7ed0b334601ef2768cec45bfd38\n"
             f"POSTGRES_PASSWORD={password}\n"
             f"DATABASE_URL=postgres://postgres:{password}@db:5432/windmill\n"
             "AI_DASH_WINDMILL_PORT=18090\n"

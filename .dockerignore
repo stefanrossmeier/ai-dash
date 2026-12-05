@@ -13,3 +13,7 @@ secrets
 *.pfx
 windmill-profile.json
 dist
+
+# macOS metadata is not application input.
+**/._*
+**/.DS_Store
