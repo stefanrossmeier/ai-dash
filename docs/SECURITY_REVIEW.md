@@ -56,3 +56,16 @@ continues to select the server/general-worker image. Previously the deployment's
 `WM_IMAGE` silently overrode the newer Dockerfile default, so CI scanned a different
 base from the deployed application worker. The new separate setting avoids that
 mismatch; an override still requires its own build/scan verification.
+
+## Scanner resource isolation
+
+Scanner extraction and advisory databases use a private, disk-backed temporary
+directory under `RUNNER_TEMP` (or `/var/tmp`), removed after each invocation.
+Each scanner is limited to 2 GiB memory, no additional swap, one CPU and 256 PIDs.
+The root remains read-only and the Docker socket is never mounted. Resource-limit
+or scanner failures fail the job; they never become a clean result.
+
+Do not run full-image security scans on a production host. Use the isolated CI
+runners and deploy their validated inputs. In particular, never put large image
+extraction/database scratch in unrestricted tmpfs: it consumes host RAM and can
+trigger global OOM kills. Container limits are required even for one-off scans.
