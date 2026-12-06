@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+TITLE_MAX_CHARS = 1000
+
 
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -141,7 +143,7 @@ def load_youtube_channels(path: Path) -> list[YouTubeChannel]:
 
 class Item(Model):
     id: str
-    title: str = Field(min_length=1, max_length=500)
+    title: str = Field(min_length=1, max_length=TITLE_MAX_CHARS)
     url: str
     published_at: datetime
     source_id: str

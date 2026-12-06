@@ -34,7 +34,8 @@ def render(artifact: Artifact, timezone: str) -> list[str]:
             block = f"{number}. {item.title}\n{item.source}\n{date_label} {dated}\n{item.url}"
         else:
             block = (
-                f"{number}. {item.title}\n{story.summary}\n{item.source} · {item.category}\n"
+                f"{number}. {item.title}\n\nAI summary: {story.summary}\n\n"
+                f"{item.source} · {item.category}\n"
                 f"{date_label} {dated}\n{item.url}"
             )
         if len(block.encode("utf-16-le")) // 2 > 3500:

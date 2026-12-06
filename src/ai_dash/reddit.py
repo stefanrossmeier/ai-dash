@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from ai_dash.content import excerpt
+from ai_dash.content import excerpt, title_preview
 from ai_dash.models import Coverage, Item, Settings, Source
 from ai_dash.processing import canonical_url, identity
 
@@ -105,7 +105,7 @@ def retrieve_reddit(source: Source, settings: Settings, now: datetime):
                         continue
                     if created >= now or row.get("stickied") or row.get("removed_by_category"):
                         continue
-                    title = html.unescape(str(row.get("title") or "")).strip()[:500]
+                    title = title_preview(html.unescape(str(row.get("title") or "")).strip())
                     permalink = row.get("permalink", "")
                     if (
                         not title

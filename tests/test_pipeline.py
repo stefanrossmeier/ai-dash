@@ -120,10 +120,12 @@ def test_ranking_processes_all_batches_without_provisional_history(tmp_path):
     assert all("already_covered" not in call for call in calls)
 
 
-def test_nitter_rss_parses_full_timeline_into_items(monkeypatch):
+@pytest.mark.parametrize("title_length", [30, 700, 1000, 1400])
+def test_nitter_rss_parses_full_timeline_into_items(monkeypatch, title_length):
     pub = (NOW - timedelta(hours=1)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    title = "GPT-7 is out " + "x" * (title_length - len("GPT-7 is out "))
     feed = f"""<?xml version="1.0"?><rss><channel>
-    <item><title>GPT-7 is out</title><link>https://nitter.mie.foundation/swyx/status/123</link>
+    <item><title>{title}</title><link>https://nitter.mie.foundation/swyx/status/123</link>
     <guid>https://nitter.mie.foundation/swyx/status/123</guid><pubDate>{pub}</pubDate>
     <description>&lt;p&gt;GPT-7 is out, weights on HF&lt;/p&gt;</description></item>
     </channel></rss>"""
@@ -135,12 +137,17 @@ def test_nitter_rss_parses_full_timeline_into_items(monkeypatch):
         ),
     )
     s = source().model_copy(update={"kind": "x", "url": "https://x.com/swyx"})
-    items, error = _nitter_rss_items(s, Settings(sources=[s]), NOW)
+    items, error = _nitter_rss_items(s, Settings(sources=[s], ranking_excerpt_chars=200), NOW)
     assert error is None and len(items) == 1
     # Nitter links map back to the canonical x.com status URL.
     assert items[0].url == "https://x.com/swyx/status/123"
     assert items[0].published_at == NOW - timedelta(hours=1)
     assert "GPT-7" in items[0].title
+    expected = title if title_length <= 1000 else title[:997] + "..."
+    assert items[0].title == expected
+    story = Story(item=items[0], score=80, summary="This is the generated analysis.")
+    message = render(artifact([story]), "Europe/Berlin")[0]
+    assert f"1. {expected}\n\nAI summary: This is the generated analysis.\n\n" in message
 
 
 def test_storage_persistence_before_delivery_and_sent_history(tmp_path, monkeypatch):
@@ -222,6 +229,20 @@ def test_plain_text_story_boundaries_and_utf16_limits():
     assert all(len(m.encode("utf-16-le")) // 2 <= 3900 for m in messages)
     for n in range(15):
         assert sum(f"https://example.org/{n}\n" in m + "\n" for m in messages) == 1
+
+
+def test_expanded_source_previews_fit_telegram_with_emoji():
+    stories = [
+        Story(
+            item=item("😀" * 997 + "...", f"https://example.org/{n}"),
+            score=80,
+            summary="😀" * 650,
+        )
+        for n in range(3)
+    ]
+    messages = render(artifact(stories), "Europe/Berlin")
+    assert all(len(message.encode("utf-16-le")) // 2 <= 3900 for message in messages)
+    assert sum(message.count("AI summary:") for message in messages) == 3
 
 
 def test_registry_and_namespace_contract():

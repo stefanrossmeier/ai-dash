@@ -9,8 +9,15 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
-from ai_dash.models import Item, Settings
+from ai_dash.models import TITLE_MAX_CHARS, Item, Settings
 from ai_dash.network import public_client, public_url, readable_encoding
+
+
+def title_preview(value: str) -> str:
+    """Keep the start of source text and mark any omitted continuation."""
+    if len(value) <= TITLE_MAX_CHARS:
+        return value
+    return value[: TITLE_MAX_CHARS - 3].rstrip() + "..."
 
 
 def excerpt(value: str, limit: int = 12000) -> str:
