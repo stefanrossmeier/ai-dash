@@ -119,7 +119,10 @@ committed and pushed. Reports use only the outbox created in the current run. Ga
 source excerpts are also operational data, not automatically sanitized exports.
 
 Presentation uses plain text, disables link previews and splits at story
-boundaries below Telegram's UTF-16 budget. Telegram retries explicit 429 rejection
+boundaries below Telegram's UTF-16 budget. Source titles/post previews retain up
+to 1,000 characters, including a trailing `...` when locally shortened. Complete
+shorter text has no added ellipsis. Model-backed stories separate the original
+text from a labeled `AI summary:` paragraph. Telegram retries explicit 429 rejection
 within bounds and retries only pre-send connect/pool-acquisition failures; failures
 after a request may have been sent remain uncertain and are not blindly retried.
 Bot API URLs contain the bot token and must never be copied into logs or public

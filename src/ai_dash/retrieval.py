@@ -14,7 +14,7 @@ import feedparser
 import httpx
 from bs4 import BeautifulSoup
 
-from ai_dash.content import article_evidence, excerpt
+from ai_dash.content import article_evidence, excerpt, title_preview
 from ai_dash.gateway import Gateway
 from ai_dash.models import (
     Coverage,
@@ -68,7 +68,7 @@ def make_item(source: Source, title: str, url: str, date: object, text: str = ""
         return None
     return Item(
         id=identity(url),
-        title=plain(title)[:500],
+        title=title_preview(plain(title)),
         url=canonical_url(url),
         published_at=dt,
         source_id=source.id,
@@ -441,7 +441,7 @@ def parse_youtube_feed(
         items.append(
             Item(
                 id=identity(url),
-                title=title[:500],
+                title=title_preview(title),
                 url=url,
                 published_at=published,
                 source_id=source.id,
@@ -558,7 +558,7 @@ def _nitter_rss_items(
                 text = plain(body)
                 item = make_item(
                     source,
-                    (entry.get("title") or text)[: settings.ranking_excerpt_chars],
+                    entry.get("title") or text,
                     _nitter_status_url(entry.get("link", "")),
                     entry.get("published"),
                     text[: settings.ranking_excerpt_chars],
