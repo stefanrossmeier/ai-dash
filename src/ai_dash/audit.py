@@ -14,7 +14,12 @@ from ai_dash.models import Artifact, Settings
 
 def selection_policy(settings: Settings, prompt: Path) -> dict:
     if settings.no_llm:
-        return {"id": "no-llm", "order": "newest_first", "max_stories": settings.max_stories}
+        return {
+            "id": "no-llm",
+            "order": "newest_first",
+            "max_stories": settings.max_stories,
+            "require_dated_content": settings.require_dated_content,
+        }
     research = settings.ranking_policy == "research-discovery-v1"
     return {
         "id": settings.ranking_policy,
@@ -25,6 +30,7 @@ def selection_policy(settings: Settings, prompt: Path) -> dict:
         else None,
         "prompt_text": prompt.read_text() if prompt.exists() else None,
         "editorial_focus": settings.editorial_focus,
+        "require_dated_content": settings.require_dated_content,
         "excerpt_chars": settings.ranking_excerpt_chars,
         "thresholds": {
             k: getattr(settings, k)
@@ -63,14 +69,16 @@ def selection_review(artifact: Artifact, *, kind: str = "report") -> dict:
     for item in items.values():
         trail = events.get(item.id, [])
         rank = next((e for e in trail if e["stage"] == "ranking"), {})
-        final = next(
-            (
-                e
-                for e in reversed(trail)
-                if e["stage"] in {"selection", "consolidation", "evidence", "window"}
-            ),
-            {},
-        )
+        final = next((e for e in reversed(trail) if e["stage"] == "freshness"), None)
+        if final is None:
+            final = next(
+                (
+                    e
+                    for e in reversed(trail)
+                    if e["stage"] in {"selection", "consolidation", "evidence", "window"}
+                ),
+                {},
+            )
         if item.id in selected:
             outcome, reasons = "selected", ["Selected within the configured story and paper caps."]
         elif rank.get("status") == "rejected":

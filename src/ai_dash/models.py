@@ -82,6 +82,7 @@ class Settings(Model):
     report_title: str = "AI News"
     editorial_focus: str = "AI engineering developments"
     send_empty: bool = False
+    require_dated_content: bool = False
     no_llm: bool = False
     example: bool = False
     request_timeout: int = Field(default=20, ge=1, le=60)

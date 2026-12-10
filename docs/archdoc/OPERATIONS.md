@@ -98,8 +98,10 @@ where its permissions apply. This makes no paid inference or Telegram send.
 reports latest persisted selection and delivery outcomes, part acknowledgements,
 report warnings and outbox counts. The smoke check prints per-report outcomes as
 `INFO`, separately from infrastructure pass/fail. `no_qualifying_stories` warrants
-inspection when unexpected; `acknowledged` is an API receipt, not a client notification. Private collection
-checkpoints retain failure evidence even before an artifact is persisted. Inspect
+inspection when unexpected; a quiet edition has no Telegram part (`not_required`),
+while its persisted selection review records dated-content rejections. `acknowledged`
+is an API receipt, not a client notification. Private collection checkpoints retain
+failure evidence even before an artifact is persisted. Inspect
 Windmill failures as well: a failed run may have no new persisted edition.
 
 The smoke checker currently assumes every registered application schedule should

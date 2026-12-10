@@ -9,8 +9,9 @@ from uuid import uuid4
 from ai_dash.audit import selection_policy
 from ai_dash.content import hydrate
 from ai_dash.delivery import Telegram, flush
+from ai_dash.freshness import assess_freshness
 from ai_dash.gateway import Gateway
-from ai_dash.models import Artifact, Settings, Story
+from ai_dash.models import Artifact, Item, Settings, Story
 from ai_dash.presentation import render
 from ai_dash.processing import deduplicate, rank
 from ai_dash.retrieval import collect
@@ -51,8 +52,11 @@ def build(
     if not any(c.status in {"ok", "empty"} for c in coverage):
         raise RuntimeError("no source produced dated items; refusing an empty successful edition")
     if settings.no_llm:
+        candidates = deduplicate(raw, start, now)
+        if settings.require_dated_content:
+            candidates = _dated_candidates(candidates, settings, start, now, selection_log)
         candidates = sorted(
-            deduplicate(raw, start, now),
+            candidates,
             key=lambda item: item.published_at,
             reverse=True,
         )
@@ -65,6 +69,9 @@ def build(
         candidates, hydration_log = hydrate(candidates, settings)
         selection_log.extend(hydration_log)
         hydrated_items = candidates
+        if settings.require_dated_content:
+            candidates = _dated_candidates(candidates, settings, start, now, selection_log)
+        freshness_passed_ids = {i.id for i in candidates}
         # Linked articles must pass the window again using their verified publisher dates.
         candidates = deduplicate(candidates, start, now)
         retained = {i.id for i in candidates}
@@ -77,7 +84,7 @@ def build(
                 else "duplicate_after_hydration",
             }
             for i in hydrated_items
-            if i.id not in retained
+            if i.id not in retained and i.id in freshness_passed_ids
         )
         review_items = list({i.id: i for i in [*review_items, *hydrated_items]}.values())
         evidence = [i for i in candidates if len(i.text.strip()) >= 80]
@@ -87,7 +94,9 @@ def build(
             if i not in evidence
         )
         try:
-            stories = rank(evidence, settings, gateway, prompt, audit=selection_log)
+            stories = (
+                rank(evidence, settings, gateway, prompt, audit=selection_log) if evidence else []
+            )
         finally:
             if checkpoint is not None:
                 data = json.loads(checkpoint.read_text())
@@ -126,6 +135,10 @@ def build(
         "candidates_evidenced": 0 if settings.no_llm else len(evidence),
         "candidates_ranked": sum(r["stage"] == "ranking" and "id" in r for r in selection_log),
         "candidates_policy_rejected": sum(r.get("status") == "rejected" for r in selection_log),
+        "candidates_freshness_rejected": sum(
+            r.get("stage") == "freshness" and r.get("status") != "dated_content"
+            for r in selection_log
+        ),
         "hydration_requests": 0 if settings.no_llm else len(hydration_log),
         "health_warnings": len(warnings),
         "selected": len(stories),
@@ -160,6 +173,37 @@ def build(
         selection_log=selection_log,
         health_warnings=warnings,
     )
+
+
+def _dated_candidates(
+    items: list[Item],
+    settings: Settings,
+    start: datetime,
+    end: datetime,
+    selection_log: list[dict],
+) -> list[Item]:
+    eligible = []
+    for item in items:
+        assessment = assess_freshness(item, settings, start, end)
+        if not assessment.eligible:
+            selection_log.append(
+                {
+                    "stage": "freshness",
+                    "id": item.id,
+                    "status": assessment.status,
+                    "date_basis": item.date_basis,
+                }
+            )
+            continue
+        if assessment.content_date is not None and assessment.content_date != item.published_at:
+            item = item.model_copy(
+                update={
+                    "published_at": assessment.content_date,
+                    "date_basis": "publication",
+                }
+            )
+        eligible.append(item)
+    return eligible
 
 
 def run(

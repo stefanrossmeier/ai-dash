@@ -73,6 +73,10 @@ unknown configuration fields fail validation. Report source references and uniqu
 IDs are checked. Slots use `HH:MM` in the configured timezone. A report has no
 independent `freshness_hours` override: its window follows its slots. Source-level
 settings still support a freshness value for direct internal collection.
+Reports may set `require_dated_content`; when enabled, candidate admission requires
+dated publisher content inside the report window and records evergreen/undated
+rejections in the selection review. YouTube leaves this policy disabled and uses
+its upload-date window.
 
 `AI_DASH_HOME` locates checkout assets. `config/storage.yaml` configures the private
 Git backing remote, branch, checkout path and SSH file references. Select a config
@@ -172,7 +176,7 @@ their previous policy. GitHub hydration prefers README content over page chrome.
 
 `reviews/ID/RUN.md` and `.json`, plus `latest` copies, are committed and pushed with
 the artifact before delivery. Previews use `reviews/ID/previews/` and cannot replace
-a report's latest review. Reviews distinguish final selection from policy rejection,
+a report's latest review. Reviews distinguish final selection from freshness-policy rejection,
 evidence/date failures, duplicate events, paper caps and story caps. Each considered
 unique in-window candidate appears once; raw source collections remain in
 `collections/`. A selection review does not establish Telegram delivery.

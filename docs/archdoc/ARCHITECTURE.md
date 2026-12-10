@@ -73,6 +73,12 @@ apply caps and summarize only finalists. Schema/ID checks reject missing or
 invented candidate slots. The YouTube branch lists dated uploads newest first
 without hydration or LLM inference. All reports ignore historical delivery data.
 
+Reports can enable one shared dated-content admission policy. It requires the
+publisher's own date inside the report window, rejects evergreen landing/index
+pages and does not treat an aggregator submission time as publication evidence.
+Direct dated Reddit/X posts and YouTube uploads retain their native timestamp
+rules. Rejections are retained in the selection audit before ranking.
+
 `pipeline.run` holds an exclusive process lock, checks Telegram posting permission
 and builds a fresh artifact. Persistence fsyncs immutable JSON and a new delivery
 record, then commits and pushes to the configured private Git repository.
