@@ -24,6 +24,7 @@ class Report(Model):
     max_paper_stories: int = Field(default=6, ge=0, le=30)
     max_per_source: int = Field(default=25, ge=1, le=100)
     send_empty: bool = False
+    require_dated_content: bool = False
     no_llm: bool = False
     x_only: bool = False
     min_score: int | None = Field(default=None, ge=0, le=100)
@@ -92,6 +93,7 @@ def select_report(
         max_per_source=report.max_per_source,
         x_enabled=report.x_only,
         send_empty=report.send_empty,
+        require_dated_content=report.require_dated_content,
         no_llm=report.no_llm,
         ranking_policy=report.ranking_policy,
         freshness_hours=freshness_for_slots(report.slots, settings.timezone, now),

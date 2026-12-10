@@ -62,6 +62,9 @@ def article_evidence(html: str) -> tuple[str, object]:
         'meta[property="article:published_time"], meta[name="date"], time[datetime]'
     )
     date = (meta.get("content") or meta.get("datetime")) if meta else None
+    if date is None:
+        relative_time = soup.select_one("relative-time[datetime]")
+        date = relative_time.get("datetime") if relative_time else None
     structured_text = []
 
     def walk(value):
@@ -98,6 +101,7 @@ def article_evidence(html: str) -> tuple[str, object]:
 def hydrate(items: list[Item], settings: Settings) -> tuple[list[Item], list[dict]]:
     from ai_dash.retrieval import timestamp
 
+    source_kinds = {source.id: source.kind for source in settings.sources}
     targets = [
         i
         for i in items
@@ -114,10 +118,12 @@ def hydrate(items: list[Item], settings: Settings) -> tuple[list[Item], list[dic
 
     def one(item):
         url = item.linked_url or item.url
-        if urlsplit(url).hostname == "huggingface.co" and item.category in {
-            "Model hub",
-            "Discovery",
-        }:
+        parsed_url = urlsplit(url)
+        if (
+            parsed_url.hostname == "huggingface.co"
+            and len([part for part in parsed_url.path.split("/") if part]) == 2
+            and item.category in {"Model hub", "Discovery"}
+        ):
             url += "/raw/main/README.md"
         try:
             with public_client(
@@ -133,8 +139,26 @@ def hydrate(items: list[Item], settings: Settings) -> tuple[list[Item], list[dic
             if item.discovered_via and published is None:
                 return None, {"stage": "hydration", "id": item.id, "status": "undated_link"}
             update = {}
-            if item.discovered_via and published is not None:
+            if published is not None and (
+                item.discovered_via
+                or (
+                    not item.linked_url
+                    and (
+                        item.date_basis == "curation"
+                        or (
+                            item.date_basis == "submission"
+                            and source_kinds.get(item.source_id) == "hn"
+                        )
+                    )
+                )
+            ):
                 update.update(published_at=published, date_basis="publication")
+            elif (
+                published is not None
+                and not item.linked_url
+                and item.date_basis == "repository_update"
+            ):
+                update.update(published_at=published, original_published_at=published)
             elif item.date_basis == "submission" and published is not None:
                 update["original_published_at"] = published
             if len(text) > len(item.text):

@@ -11,10 +11,12 @@ reports:
   - '17:30'
   max_stories: 12
   max_paper_stories: 0
-  focus: Official company blogs, model/API announcements, coding tools, product releases
-    and inference infrastructure. Require a concrete new development; exclude generic
-    marketing. Require material impact beyond routine maintenance or minor tool features;
-    do not fill the report with patch notes or small benchmark deltas.
+  require_dated_content: true
+  focus: >-
+    Current, dated official company posts about model/API announcements, coding tools,
+    product releases and inference infrastructure. Require a concrete new development;
+    exclude generic marketing. Require material impact beyond routine maintenance or
+    minor tool features; do not fill the report with patch notes or small benchmark deltas.
 - id: blogs
   title: Blogs & Analysis
   categories:
@@ -26,8 +28,9 @@ reports:
   - '12:30'
   max_stories: 10
   max_paper_stories: 0
-  focus: Independent AI engineering commentary, technical deep dives and useful analysis
-    from the configured authors and newsletters. Substantive new analysis is eligible;
+  require_dated_content: true
+  focus: Current, dated independent AI engineering posts, technical deep dives and useful
+    analysis from the configured authors and newsletters. Substantive new analysis is eligible;
     exclude unrelated programming posts and recycled announcements. Require material
     impact beyond routine maintenance or minor tool features; do not fill the report
     with patch notes or small benchmark deltas.
@@ -47,12 +50,14 @@ reports:
   - '15:30'
   max_stories: 12
   max_paper_stories: 6
+  require_dated_content: true
   focus: >-
-    Practical AI research and open-source discoveries: useful tools, open models,
-    agent workflows, datasets, reproducible experiments and substantive engineering
-    findings. Explain what the reader can try or learn and preserve limitations.
-    Recently active repositories can qualify as discoveries without claiming a new
-    release. Exclude empty promotion, routine maintenance and unrelated projects.
+    Current, dated AI research and open-source posts: paper abstracts, release notes,
+    changelog entries, dated model-card updates, and substantive engineering articles
+    published inside this report's window. Bare project/repository pages and evergreen
+    model cards, documentation indexes or homepages are not discoveries. Explain what
+    the reader can try or learn and preserve limitations. Exclude empty promotion,
+    routine maintenance and unrelated projects. If no items qualify, send no message.
   max_per_source: 100
   ranking_policy: research-discovery-v1
   ranking_prompt: research-editorial.md
@@ -99,7 +104,8 @@ reports:
   max_stories: 12
   ranking_prompt: x-editorial.md
   max_paper_stories: 0
-  send_empty: true
+  require_dated_content: true
+  send_empty: false
   min_score: 25
   min_impact: 20
   # X posts are short and rarely carry methodology or broad context; the
@@ -117,8 +123,8 @@ reports:
     Rowan Cheung (breaking AI news and launches), Barsee (AI tools and demos),
     Chubby (frontier models, benchmarks, robotics), Bindu Reddy (benchmarks and
     lab moves) and Linus Ekenstam (creative AI tools and product launches).
-    The bucket should surface the day AI developments at volume; ranking selects
-    the most important. Prioritize model releases, capability milestones, notable
+    Surface first-hand, dated posts published inside the current window; ranking selects
+    the most important developments. Prioritize model releases, capability milestones, notable
     launches and concrete industry news. Exclude memes, reposts and content-free speculation.'
   enabled: true
 
@@ -140,12 +146,14 @@ reports:
   min_quality: 30
   min_tier: 2
   send_empty: false
-  focus: 'Community-surfaced AI news from r/singularity: frontier model releases,
-    research claims, notable industry moves and substantive discussion about AI
-    capabilities and consequences. Surface interesting concrete claims with explicit
-    attribution and uncertainty; independent confirmation is not required to report
-    that a claim is being discussed. Exclude memes, spam and content-free speculation.
-    Prefer linked primary evidence without turning unverified claims into facts.'
+  require_dated_content: true
+  focus: >-
+    Current, dated r/singularity posts about frontier model releases, research claims,
+    notable industry moves and substantive discussion about AI capabilities and
+    consequences. Surface interesting concrete claims with explicit attribution and
+    uncertainty; independent confirmation is not required to report that a claim is
+    being discussed. Exclude memes, spam and content-free speculation. Prefer linked
+    primary evidence without turning unverified claims into facts.
   enabled: true
 
 - id: ai_news
@@ -163,10 +171,12 @@ reports:
   max_paper_stories: 0
   min_score: 55
   send_empty: false
-  focus: 'Breaking AI news from the tech press: frontier model releases, major product
-    launches, industry and policy developments, notable research coverage. Two
-    editions per day. Prefer same-day primary developments over commentary and
-    analysis pieces. Exclude weekly digests and sponsored content.'
+  require_dated_content: true
+  focus: >-
+    Current, dated tech-press posts about frontier model releases, major product launches,
+    industry and policy developments, and notable research coverage. Prefer same-day
+    primary developments over commentary and analysis pieces. Exclude weekly digests
+    and sponsored content.
   enabled: true
 
 - id: youtube
@@ -179,5 +189,6 @@ reports:
   max_paper_stories: 0
   send_empty: true
   no_llm: true
+  require_dated_content: false
   focus: New video uploads from the configured YouTube channels
   enabled: true
