@@ -18,7 +18,8 @@ runtime, credentials or operator profile is required.
 
 ## Setup and routine checks
 
-Gateway release update: `deploy/llm-gateway-release.json` pins `0.1.0a4`.
+Gateway release update: `deploy/llm-gateway-release.json` records the reviewed
+version, release URL and exact manifest hash used by deployment and smoke checks.
 The application retains its HTTP model alias contract; provider configuration is
 owned by its independent gateway. The smoke script verifies the pinned version
 through authenticated `/ready`. See [deployment](../DEPLOYMENT.md) for upgrades.
