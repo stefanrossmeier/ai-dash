@@ -12,6 +12,7 @@
 #   5. state is readable; latest persisted selection and delivery outcomes
 #      are reported separately from infrastructure readiness
 #   6. no infrastructure job failures are recorded since container start
+#   7. worker PID usage and zombie counts remain within limits
 #
 # Mirrors daily-dash's scripts/smoke-test.sh (its 'dubious ownership'
 # regression is the reason the sanitized-env git check exists there too).
@@ -67,6 +68,14 @@ for service in db windmill_server windmill_worker windmill_worker_aidash; do
     ok "service running: $service"
   else
     fail "service not running: $service"
+  fi
+done
+
+for service in windmill_worker windmill_worker_aidash; do
+  if pid_report="$(dc exec -T "$service" sh -s < "$ROOT/scripts/check-worker-pids.sh" 2>&1)"; then
+    ok "worker PID health: $service ($pid_report)"
+  else
+    fail "worker PID health: $service ($pid_report)"
   fi
 done
 
