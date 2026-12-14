@@ -92,8 +92,25 @@ still cause missed items; windows do not create a durable discovery queue.
 
 Run `scripts/smoke-test.sh` on the host. It checks the source revision, workers,
 database, Windmill, authenticated gateway readiness, schedules, state readability
-and recorded infrastructure errors. The gateway token is read in the worker,
+and recorded infrastructure errors. It also checks each worker's cgroup PID
+usage and zombie count, failing above 80% or 50 zombies, or if PID data cannot
+be inspected. Both workers use an init process and a 1024 PID limit. The check
+is operator-run, not an automatic alert. The gateway token is read in the worker,
 where its permissions apply. This makes no paid inference or Telegram send.
+
+To apply worker-only Compose changes from the reviewed checkout without changing
+Windmill schedules or workspace definitions, wait for active jobs to finish and run:
+
+```sh
+docker compose --project-name ai-dash --project-directory "$PWD" \
+  --env-file "${AI_DASH_RUNTIME:-/var/code/ai-dash-runtime}/.env" \
+  -f deploy/compose.ai-dash.yaml up -d --no-deps --no-build --force-recreate \
+  windmill_worker windmill_worker_aidash
+```
+
+Run this from the checkout using the deployment's usual environment overrides.
+It recreates both workers and interrupts any jobs still running; it does not
+rebuild images, register workflows, or restart the database or server.
 
 `ai-dash check-telegram` checks permissions without posting. `ai-dash status`
 reports latest persisted selection and delivery outcomes, part acknowledgements,
