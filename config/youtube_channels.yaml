@@ -24,3 +24,8 @@ channels:
     handle: "@mattpocockuk"
     channel_id: UCswG6FSbgZjbWtdf_hMLaow
     enabled: true
+  - id: everlast_ai
+    display_name: Everlast AI
+    handle: "@everlastai"
+    channel_id: UC8T5gQ4U4GbI2h8kYCkEcvg
+    enabled: true
