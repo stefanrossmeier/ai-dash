@@ -6,7 +6,7 @@
 are authoritative. The registry contains 119 entries, including archived and
 manual sources. Report membership is 21 company, seven analysis, 24 research/OSS,
 fourteen X, one Reddit OAuth listing, four tech-press feeds and one YouTube channel
-registry. The latter expands into five enabled channels. These are configuration
+registry. The latter expands into six enabled channels. These are configuration
 counts, not measurements of current source availability.
 
 Reports use cadence-derived windows, with original timestamp basis preserved.
