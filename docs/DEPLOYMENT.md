@@ -15,7 +15,7 @@ Provision the project's own gateway using the
 [LLM Gateway deployment documentation](https://github.com/stefanrossmeier/llm-gateway/blob/main/docs/OPERATIONS.md).
 The reviewed gateway release is pinned in
 [`deploy/llm-gateway-release.json`](../deploy/llm-gateway-release.json) to
-`0.1.0a4`. Install its verified platform image by immutable identity. Provider
+`0.1.0a11`. Install its verified platform image by immutable identity. Provider
 definitions and model alias files belong to this project's gateway deployment;
 the application continues to call the configured `rank-cheap` model alias.
 The smoke check requires authenticated readiness to report the pinned version.
