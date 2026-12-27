@@ -6,10 +6,13 @@
 are authoritative. The registry contains 119 entries, including archived and
 manual sources. Report membership is 21 company, seven analysis, 24 research/OSS,
 fourteen X, one Reddit OAuth listing, four tech-press feeds and one YouTube channel
-registry. The latter expands into six enabled channels. These are configuration
-counts, not measurements of current source availability.
+registry. The latter expands into six enabled channels. OpenRouter rankings are
+the eighth report and are acquired separately from the seven source-backed
+reports, not from the registry. These are configuration counts, not measurements
+of current source availability.
 
-Reports use cadence-derived windows, with original timestamp basis preserved.
+Source-backed reports use cadence-derived windows, with original timestamp basis
+preserved. The OpenRouter data report uses the upstream day/week snapshot buckets.
 An old paper newly curated today is labeled as curation, a repository push as
 activity, and a Reddit post as submission; none alone establishes a new release.
 
@@ -25,6 +28,7 @@ activity, and a Reddit post as submission; none alone establishes a new release.
 | Reddit | r/singularity uses approved OAuth; preserves submission/crosspost text and hydrates external primary links |
 | X | Free Nitter RSS for configured accounts; no paid retrieval fallback or completeness guarantee |
 | YouTube | Public upload Atom feeds by validated channel ID; no video/transcript summarization |
+| OpenRouter rankings | Public day/week JSON leaderboard snapshots and model catalog; only the `standard` variant is ranked |
 | Manual benchmarks | Registry provenance only; undated leaderboard changes are not automatically news |
 
 Collection records ok, empty, unavailable, undated, manual, disabled and

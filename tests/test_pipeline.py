@@ -266,9 +266,13 @@ def test_registry_and_namespace_contract():
             "f/ai_dash/singularity",
             "f/ai_dash/ai_news",
             "f/ai_dash/youtube",
+            "f/ai_dash/openrouter_rankings",
         }
         assert schedule["timezone"] == settings.timezone
         assert schedule["no_flow_overlap"] is True
+    rankings = yaml.safe_load((folder / "openrouter_rankings_1945.schedule.yaml").read_text())
+    assert rankings["schedule"] == "0 45 19 * * *"
+    assert rankings["timezone"] == "Europe/Berlin"
     flow = yaml.safe_load((folder / "company__flow/flow.yaml").read_text())
     assert flow["value"]["modules"][0]["value"]["tag_override"] == "aidash"
 

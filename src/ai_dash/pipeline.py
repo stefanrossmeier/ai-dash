@@ -11,7 +11,8 @@ from ai_dash.content import hydrate
 from ai_dash.delivery import Telegram, flush
 from ai_dash.freshness import assess_freshness
 from ai_dash.gateway import Gateway
-from ai_dash.models import Artifact, Item, Settings, Story
+from ai_dash.models import Artifact, Coverage, Item, Settings, Story
+from ai_dash.openrouter_rankings import fetch_rankings, parse_snapshot
 from ai_dash.presentation import render
 from ai_dash.processing import deduplicate, rank
 from ai_dash.retrieval import collect
@@ -28,6 +29,8 @@ def build(
 ) -> Artifact:
     now = datetime.now(UTC)
     start = now - timedelta(hours=settings.freshness_hours)
+    if settings.report_kind == "openrouter_rankings":
+        return _build_openrouter_rankings(settings, now)
     if settings.ranking_prompt:
         prompt = prompt.parent / settings.ranking_prompt
     raw, coverage = collect(settings, gateway, now, no_x=no_x)
@@ -170,6 +173,89 @@ def build(
         stats=stats,
         review_items=review_items,
         selection_policy=policy,
+        selection_log=selection_log,
+        health_warnings=warnings,
+    )
+
+
+def _build_openrouter_rankings(settings: Settings, now: datetime) -> Artifact:
+    rankings, warnings = fetch_rankings()
+    snapshot_times = [
+        parse_snapshot(rankings.day_snapshot),
+        parse_snapshot(rankings.week_snapshot),
+    ]
+    stories = []
+    selection_log = []
+    for period, snapshot, entries in (
+        ("day", rankings.day_snapshot, rankings.day),
+        ("week", rankings.week_snapshot, rankings.week),
+    ):
+        for position, entry in enumerate(entries, 1):
+            item = Item(
+                id=f"{period}:{entry.model_permaslug}",
+                title=entry.name,
+                url="https://openrouter.ai/" + entry.model_permaslug,
+                published_at=parse_snapshot(snapshot),
+                source_id="openrouter-rankings",
+                source="OpenRouter Model Rankings",
+                category="Model rankings",
+                priority="P1",
+                date_basis="data_snapshot",
+            )
+            stories.append(Story(item=item, score=0, summary=""))
+            selection_log.append(
+                {
+                    "stage": "selection",
+                    "id": item.id,
+                    "status": "selected",
+                    "period": period,
+                    "position": position,
+                    "tokens": entry.tokens,
+                    "change": entry.change,
+                }
+            )
+    return Artifact(
+        report_id=settings.report_id,
+        report_title=settings.report_title,
+        report_kind="openrouter_rankings",
+        report_data=rankings.model_dump(mode="json"),
+        send_empty=settings.send_empty,
+        example=settings.example,
+        no_llm=True,
+        run_id=now.strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:10],
+        created_at=now,
+        window_start=min(snapshot_times),
+        window_end=max(snapshot_times),
+        stories=stories,
+        candidates=[story.item for story in stories],
+        coverage=[
+            Coverage(source_id="openrouter-rankings-day", status="ok", items=len(rankings.day)),
+            Coverage(source_id="openrouter-rankings-week", status="ok", items=len(rankings.week)),
+            Coverage(
+                source_id="openrouter-model-catalog",
+                status="unavailable" if warnings else "ok",
+                items=0
+                if warnings
+                else len({entry.name for entry in (*rankings.day, *rankings.week)}),
+                detail="; ".join(warnings),
+            ),
+        ],
+        traces=[],
+        stats={
+            "rankings_day": len(rankings.day),
+            "rankings_week": len(rankings.week),
+            "health_warnings": len(warnings),
+            "selected": len(stories),
+            "sources_ok": 2 + int(not warnings),
+            "sources_unavailable": int(bool(warnings)),
+        },
+        selection_policy={
+            "id": "openrouter-standard-model-rankings-v1",
+            "variant": "standard",
+            "metric": "rankingMetricValue (tokens processed)",
+            "limit": 10,
+            "catalog_fallback": "Use model_permaslug when a catalog name is unavailable.",
+        },
         selection_log=selection_log,
         health_warnings=warnings,
     )

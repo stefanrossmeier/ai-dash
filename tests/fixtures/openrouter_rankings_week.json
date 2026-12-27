@@ -1,0 +1,14 @@
+{
+  "data": [
+    {"date":"2026-12-26 00:00:00","model_permaslug":"deepseek/deepseek-v4.1-flash-20261214","variant":"standard","rankingMetricValue":110227319366779,"change":0.12157961074322035,"total_completion_tokens":1407539322811,"total_prompt_tokens":108819780043968},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"deepseek/deepseek-v4.1-flash-20261017","variant":"standard","rankingMetricValue":29578714477589,"change":-0.49085337732510964,"total_completion_tokens":485599147841,"total_prompt_tokens":29093115329748},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"deepseek/deepseek-v4.1-flash-20260910","variant":"standard","rankingMetricValue":10705571779879,"change":-0.08099075013272358,"total_completion_tokens":245760491418,"total_prompt_tokens":10459811288461},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"tencent/hy4.1-flash-20261224","variant":"standard","rankingMetricValue":9635954920416,"change":null,"total_completion_tokens":55555206689,"total_prompt_tokens":9580399713727},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"openai/gpt-6-luna-20260922","variant":"standard","rankingMetricValue":7385070822495,"change":-0.14246675220755187,"total_completion_tokens":316886917661,"total_prompt_tokens":7068183904834},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"z-ai/glm-5.3-flash-20260826","variant":"standard","rankingMetricValue":6539245581102,"change":-0.3455504397398659,"total_completion_tokens":186099913356,"total_prompt_tokens":6353145667746},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"meta/muse-ember-1.1-20261208","variant":"standard","rankingMetricValue":6477328426112,"change":1.284029639289105,"total_completion_tokens":96388869504,"total_prompt_tokens":6380939556608},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"anthropic/claude-opus-5.5-20260921","variant":"standard","rankingMetricValue":5222135541453,"change":-0.42840720034693963,"total_completion_tokens":48497636306,"total_prompt_tokens":5173637905147},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"moonshotai/kimi-k3.1-pro-20261023","variant":"standard","rankingMetricValue":5160088103136,"change":0.11842969878269496,"total_completion_tokens":61931478196,"total_prompt_tokens":5098156624940},
+    {"date":"2026-12-26 00:00:00","model_permaslug":"tencent/hy4-flash-20261116","variant":"standard","rankingMetricValue":4167548256434,"change":-0.34579175708246357,"total_completion_tokens":32931551461,"total_prompt_tokens":4134616704973}
+  ]
+}

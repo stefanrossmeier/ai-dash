@@ -23,7 +23,7 @@ the [README](../../README.md), [architecture](ARCHITECTURE.md), then the
 | --- | --- |
 | `src/ai_dash/cli.py` | CLI parsing, configuration, secret references and command composition |
 | `models.py`, `reports.py`, `cadence.py` | Strict domain/configuration models, source membership and retrieval windows |
-| `retrieval.py`, `content.py`, `network.py` | Collection adapters, article evidence and bounded public-network transport |
+| `retrieval.py`, `openrouter_rankings.py`, `content.py`, `network.py` | Collection adapters, leaderboard snapshots, article evidence and bounded public-network transport |
 | `reddit.py` | Fixed-service Reddit OAuth with private credential files |
 | `gateway.py` | Authenticated inference identity and request recovery |
 | `ranking.py`, `processing.py` | Scoring gates, model stages, deduplication, event grouping and caps |
@@ -32,7 +32,7 @@ the [README](../../README.md), [architecture](ARCHITECTURE.md), then the
 | `presentation.py`, `delivery.py` | Plain-text message rendering and Telegram transport |
 | `config/` | Source registry, report policies/slots and YouTube channels |
 | `assets/` | Default, X-specific and Reddit-community ranking prompts |
-| `workflows/windmill/` | Versioned scripts, seven flows and twelve schedules |
+| `workflows/windmill/` | Versioned scripts, eight flows and thirteen schedules |
 | `scripts/` | Validation, workflow rendering, runtime provisioning, registration and smoke checks |
 | `deploy/` | Application worker image and independently owned Compose stack |
 | `tests/` | Offline behavior, fault, source, network and gateway regressions |

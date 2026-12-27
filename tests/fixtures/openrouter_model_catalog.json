@@ -1,0 +1,13 @@
+{
+  "data": [
+    {"id":"moonshotai/kimi-k3.2-flash","name":"MoonshotAI: Kimi K3.2 Flash"},
+    {"id":"tencent/hy4.1-flash","name":"Tencent: Hy4.1 flash"},
+    {"id":"meta/muse-ember-1.1","name":"Meta: Muse Ember 1.1"},
+    {"id":"tencent/hy4-flash","name":"Tencent: Hy4 flash"},
+    {"id":"moonshotai/kimi-k3.1-pro","name":"MoonshotAI: Kimi K3.1 Pro"},
+    {"id":"openai/gpt-6-luna","name":"OpenAI: GPT-6 Luna"},
+    {"id":"anthropic/claude-opus-5.5","name":"Anthropic: Claude Opus 5.5"},
+    {"id":"deepseek/deepseek-v4.1-flash","name":"DeepSeek: DeepSeek V4.1 Flash"},
+    {"id":"z-ai/glm-5.3-flash","name":"Z.ai: GLM 5.3 Flash"}
+  ]
+}

@@ -14,6 +14,7 @@ from ai_dash.models import Model, Settings
 class Report(Model):
     id: str = Field(pattern=r"^[a-z][a-z0-9_]+$")
     title: str
+    report_kind: Literal["editorial", "openrouter_rankings"] = "editorial"
     enabled: bool = True
     categories: list[str] = []
     source_ids: list[str] = []
@@ -77,7 +78,7 @@ def select_report(
             selected.append(source.model_copy(update={"enabled": True}))
         elif source.kind != "x" and source.enabled:
             selected.append(source)
-    if not selected:
+    if not selected and report.report_kind != "openrouter_rankings":
         raise ValueError(f"report has no sources: {report_id}")
     if report.x_only and len(selected) > 14:
         raise ValueError("daily X watchlist is limited to fourteen accounts")
@@ -87,6 +88,7 @@ def select_report(
         slots=report.slots,
         report_id=report.id,
         report_title=report.title,
+        report_kind=report.report_kind,
         editorial_focus=report.focus,
         max_stories=report.max_stories,
         max_paper_stories=report.max_paper_stories,

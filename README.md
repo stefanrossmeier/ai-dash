@@ -32,6 +32,7 @@ licensing are separate; see [third-party notices](THIRD_PARTY_NOTICES.md).
 | Reddit — r/singularity Daily | Approved Reddit OAuth listing | 08:30, 18:30 |
 | AI News — Tech Press Digest | Four configured tech-press feeds | 09:15, 19:15 |
 | YouTube — New Videos | Upload feeds for configured channels; no LLM processing | 19:30 |
+| OpenRouter Model Rankings | Public daily and weekly token-usage leaderboards; no LLM processing | 19:45 |
 
 The 119-row source registry includes archived and manual entries; it is not a claim
 that every source is collected or available. The configuration is authoritative:
@@ -88,7 +89,9 @@ cost and posts to the configured Telegram channel.
 Normal X collection uses free, volunteer-operated Nitter RSS, whose availability
 and timeline completeness are not guaranteed. Ranking, consolidation and summaries
 still use paid inference. The YouTube report lists uploads without watching videos,
-retrieving transcripts or claiming to summarize their contents.
+retrieving transcripts or claiming to summarize their contents. OpenRouter rankings
+use the public day/week JSON snapshots and model catalog; a missing catalog name
+falls back to the API model slug.
 
 ## Documentation
 

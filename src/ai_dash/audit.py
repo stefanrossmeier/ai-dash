@@ -80,7 +80,16 @@ def selection_review(artifact: Artifact, *, kind: str = "report") -> dict:
                 {},
             )
         if item.id in selected:
-            outcome, reasons = "selected", ["Selected within the configured story and paper caps."]
+            if artifact.report_kind == "openrouter_rankings":
+                selection = next((event for event in trail if event["stage"] == "selection"), {})
+                reason = (
+                    f"OpenRouter {selection['period']} ranking position {selection['position']}."
+                    if selection
+                    else "Selected in the OpenRouter rankings."
+                )
+            else:
+                reason = "Selected within the configured story and paper caps."
+            outcome, reasons = "selected", [reason]
         elif rank.get("status") == "rejected":
             outcome, reasons = "rejected", rank.get("rejection_reasons", [])
         elif final:
@@ -132,10 +141,12 @@ def selection_review(artifact: Artifact, *, kind: str = "report") -> dict:
         "run_id": artifact.run_id,
         "report_id": artifact.report_id,
         "report_title": artifact.report_title,
+        "report_kind": artifact.report_kind,
         "created_at": artifact.created_at.isoformat(),
         "window_start": artifact.window_start.isoformat(),
         "window_end": artifact.window_end.isoformat(),
         "policy": artifact.selection_policy or {"id": "not_recorded_in_legacy_artifact"},
+        "report_data": artifact.report_data,
         "counts": dict(Counter(row["outcome"] for row in rows)),
         "coverage": [c.model_dump(mode="json") for c in artifact.coverage],
         "health_warnings": artifact.health_warnings,
@@ -169,6 +180,17 @@ def render_review(review: dict) -> str:
         "```",
         "",
     ]
+    if review.get("report_data") is not None:
+        lines.extend(
+            [
+                "## Data report snapshots",
+                "",
+                "```json",
+                json.dumps(review["report_data"], indent=2, ensure_ascii=False),
+                "```",
+                "",
+            ]
+        )
     for selected, heading in ((True, "Selected"), (False, "Not selected")):
         lines.extend(
             [
