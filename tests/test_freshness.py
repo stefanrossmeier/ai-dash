@@ -267,11 +267,14 @@ def test_all_filtered_candidates_complete_quietly_without_delivery(
     assert status["delivery"]["outcome"] == "not_required"
 
 
-def test_all_reports_except_youtube_require_dated_content():
+def test_editorial_reports_except_youtube_require_dated_content():
     reports = load_reports(ROOT / "config/reports.yaml")
 
-    assert all(report.require_dated_content for report in reports.reports if report.id != "youtube")
-    assert all(not report.send_empty for report in reports.reports if report.id != "youtube")
+    editorial_reports = [report for report in reports.reports if report.report_kind == "editorial"]
+    assert all(
+        report.require_dated_content for report in editorial_reports if report.id != "youtube"
+    )
+    assert all(not report.send_empty for report in editorial_reports if report.id != "youtube")
     youtube = select_report(
         load_settings(ROOT / "config/sources.yaml"),
         reports,

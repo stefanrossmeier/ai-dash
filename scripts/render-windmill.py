@@ -1,4 +1,4 @@
-"""Generate a separate flow/schedule for each source-based report."""
+"""Generate a separate flow/schedule for each configured report."""
 
 import argparse
 from pathlib import Path
@@ -30,11 +30,16 @@ def write(path, value):
 
 for report in reports.reports:
     select_report(settings, reports, report.id)
+    description = (
+        "Dedicated data report; persist before delivery."
+        if report.report_kind == "openrouter_rankings"
+        else "Dedicated source-based AI report; persist before delivery."
+    )
     write(
         folder / f"{report.id}__flow/flow.yaml",
         dict(
             summary=report.title,
-            description="Dedicated source-based AI report; persist before delivery.",
+            description=description,
             value=dict(
                 modules=[
                     dict(

@@ -1,0 +1,14 @@
+{
+  "data": [
+    {"date":"2026-12-27 19:00:00","model_permaslug":"deepseek/deepseek-v4.1-flash-20261214","variant":"standard","rankingMetricValue":18132177348412,"change":0.035123199259091,"total_completion_tokens":208195500663,"total_prompt_tokens":17923981847749},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"tencent/hy4.1-flash-20261224","variant":"standard","rankingMetricValue":4182951642129,"change":0.015248624287192118,"total_completion_tokens":23779484637,"total_prompt_tokens":4159172157492},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"deepseek/deepseek-v4.1-flash-20261017","variant":"standard","rankingMetricValue":3372753531920,"change":0.17804576635414726,"total_completion_tokens":50788604256,"total_prompt_tokens":3321964927664},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"openai/gpt-6-luna-20260922","variant":"standard","rankingMetricValue":1135551918233,"change":0.18932705813653686,"total_completion_tokens":62964308044,"total_prompt_tokens":1072587610189},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"deepseek/deepseek-v4.1-flash-20260910","variant":"standard","rankingMetricValue":1090391346810,"change":-0.12110110859157247,"total_completion_tokens":28336396421,"total_prompt_tokens":1062054950389},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"meta/muse-ember-1.1-20261208","variant":"standard","rankingMetricValue":904811064666,"change":-0.00797099162753224,"total_completion_tokens":17489764947,"total_prompt_tokens":887321299719},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"z-ai/glm-5.3-flash-20260826","variant":"standard","rankingMetricValue":772527029108,"change":0.004256090060382489,"total_completion_tokens":24580321463,"total_prompt_tokens":747946707645},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"moonshotai/kimi-k3.1-pro-20261023","variant":"standard","rankingMetricValue":766094230392,"change":0.057960406675735966,"total_completion_tokens":9460280182,"total_prompt_tokens":756633950210},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"anthropic/claude-opus-5.5-20260921","variant":"standard","rankingMetricValue":502858933669,"change":0.06902365050062804,"total_completion_tokens":5219312066,"total_prompt_tokens":497639621603},
+    {"date":"2026-12-27 19:00:00","model_permaslug":"moonshotai/kimi-k3.2-flash-20261221","variant":"standard","rankingMetricValue":462836626641,"change":0.25646277542281326,"total_completion_tokens":5736846739,"total_prompt_tokens":457099779902}
+  ]
+}

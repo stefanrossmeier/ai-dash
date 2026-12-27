@@ -56,6 +56,7 @@ class Source(Model):
 
 class Settings(Model):
     timezone: str = "Europe/Berlin"
+    report_kind: Literal["editorial", "openrouter_rankings"] = "editorial"
     slots: list[str] = ["07:30", "12:30", "17:30", "21:30"]
     freshness_hours: int = Field(default=24, ge=1, le=168)
     max_per_source: int = Field(default=25, ge=1, le=100)
@@ -152,9 +153,9 @@ class Item(Model):
     category: str
     priority: Literal["P1", "P2"]
     text: str = Field(default="", max_length=12000)
-    date_basis: Literal["publication", "submission", "curation", "repository_update"] = (
-        "publication"
-    )
+    date_basis: Literal[
+        "publication", "submission", "curation", "repository_update", "data_snapshot"
+    ] = "publication"
     original_published_at: datetime | None = None
     discovered_via: str = ""
     linked_url: str = ""
@@ -238,6 +239,8 @@ class Artifact(Model):
     schema_version: int = 1
     report_id: str = "legacy"
     report_title: str = "AI News"
+    report_kind: Literal["editorial", "openrouter_rankings"] = "editorial"
+    report_data: dict | None = None
     send_empty: bool = False
     example: bool = False
     no_llm: bool = False

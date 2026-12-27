@@ -83,10 +83,16 @@ Delayed manual runs use the most recent scheduled interval, not a multi-day back
 | X | 14 hours at 07:45; 6 at 11:45; 10 at 19:45 |
 | Reddit | 16 hours at 08:30; 12 at 18:30 |
 | Tech press | 16 hours at 09:15; 12 at 19:15 |
+| OpenRouter rankings | Uses the latest day/week API snapshots; no cadence-derived source window |
 
-All reports evaluate their configured window independently of stored editions.
+Editorial reports evaluate their configured window independently of stored editions.
 Eligible items can repeat across overlapping editions. Feed length and publisher availability can
 still cause missed items; windows do not create a durable discovery queue.
+OpenRouter includes the upstream snapshot date/time in the delivered report so
+its data timestamp is distinct from the local delivery time.
+Its configured 19:45 slot currently coincides with `x_major`'s 19:45 slot; the
+application lock serializes the jobs, so completion can be delayed if the X run
+is still active.
 
 ## Health and diagnostics
 

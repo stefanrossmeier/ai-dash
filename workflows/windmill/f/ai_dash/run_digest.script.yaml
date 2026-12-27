@@ -1,5 +1,5 @@
-summary: Run one source-based AI report
-description: Select only this report's sources, persist and deliver with global history and daily X budget.
+summary: Run one configured AI Dash report
+description: Fetch report data, persist it and deliver through the standard audit and outbox.
 lock: ''
 kind: script
 schema:
@@ -7,7 +7,7 @@ schema:
   properties:
     report:
       type: string
-      enum: [company, blogs, research_oss, x_major]
+      enum: [company, blogs, research_oss, x_major, singularity, ai_news, youtube, openrouter_rankings]
       originalType: string
     example:
       type: string

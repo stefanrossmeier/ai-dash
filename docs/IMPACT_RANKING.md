@@ -46,7 +46,8 @@ The default policy uses the following gates. Report overrides in
 [`config/reports.yaml`](../config/reports.yaml) are authoritative: research uses
 a score floor of 60; tech press uses 55. Reddit uses its community prompt and
 a score floor of 40 with tier 2 and distinct evidence/materiality floors. X uses a separate prompt and
-lower floors with routine updates allowed. The YouTube report bypasses ranking.
+lower floors with routine updates allowed. The YouTube upload listing and
+OpenRouter model-usage report bypass editorial ranking and inference.
 
 For the default policy, every condition must hold:
 

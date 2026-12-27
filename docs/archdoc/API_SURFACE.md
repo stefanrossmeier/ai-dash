@@ -70,13 +70,20 @@ Evidence/verification: [src/ai_dash/storage.py](https://github.com/stefanrossmei
 
 `Source`, `Settings`, `Report` and `YouTubeChannel` are strict Pydantic models;
 unknown configuration fields fail validation. Report source references and unique
-IDs are checked. Slots use `HH:MM` in the configured timezone. A report has no
-independent `freshness_hours` override: its window follows its slots. Source-level
-settings still support a freshness value for direct internal collection.
+IDs are checked. Slots use `HH:MM` in the configured timezone. Editorial report
+windows follow their slots; the OpenRouter data report uses upstream snapshot
+buckets instead. A report has no independent `freshness_hours` override.
+Source-level settings still support a freshness value for direct internal collection.
 Reports may set `require_dated_content`; when enabled, candidate admission requires
 dated publisher content inside the report window and records evergreen/undated
 rejections in the selection review. YouTube leaves this policy disabled and uses
 its upload-date window.
+`openrouter_rankings` is a deterministic `report_kind` with no configured source
+IDs. It fetches the public daily and weekly rankings JSON endpoints and the public
+model catalog, filters to the latest bucket's `standard` rows, and reports ten
+models per period. A missing or unavailable catalog name falls back to the model
+permaslug; day/week endpoint failures fail the run rather than produce a partial
+success. The source `date` strings are retained verbatim as snapshot labels.
 
 `AI_DASH_HOME` locates checkout assets. `config/storage.yaml` configures the private
 Git backing remote, branch, checkout path and SSH file references. Select a config
@@ -107,12 +114,13 @@ Registration only upserts the application namespace and preserves enablement.
 
 ## Artifacts and delivery
 
-`Artifact` schema version 1 includes report/run identity, creation/window times,
-stories, candidates, coverage, traces, stats, selection logs and health warnings.
-Fields are strict; old artifacts remain readable through defaults for added fields.
+`Artifact` schema version 1 includes report/run identity and kind, creation/window
+times, stories, candidates, coverage, traces, stats, selection logs, health warnings
+and optional report-specific `report_data`. Fields are strict; old artifacts remain
+readable through defaults for added fields.
 Coverage distinguishes ok, empty, unavailable, undated, manual, disabled and
 search-required states. Timestamp basis separates publication, submission,
-curation and repository updates. Items can retain a `linked_url` for primary
+curation, repository updates and external data snapshots. Items can retain a `linked_url` for primary
 article hydration while their canonical Reddit discussion URL and submission
 timestamp remain unchanged.
 
@@ -180,3 +188,6 @@ a report's latest review. Reviews distinguish final selection from freshness-pol
 evidence/date failures, duplicate events, paper caps and story caps. Each considered
 unique in-window candidate appears once; raw source collections remain in
 `collections/`. A selection review does not establish Telegram delivery.
+Deterministic data reports include their source snapshot payload in `report_data`
+and the matching JSON/Markdown review, preserving the upstream date independently
+of the local artifact and delivery timestamps.

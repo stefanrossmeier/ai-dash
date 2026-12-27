@@ -24,7 +24,7 @@ inbound application API.
 | --- | --- |
 | Operator | Configures policy and private runtime; invokes the CLI or deploys workflows |
 | Windmill | Executes application commands via scheduled jobs; owns orchestration state |
-| Public publishers, Nitter, YouTube, code/model hubs | HTTP(S) feed/API/article inputs; publishers remain authoritative for their content |
+| Public publishers, Nitter, YouTube, code/model hubs, OpenRouter | HTTP(S) feed/API/article inputs; publishers remain authoritative for their content |
 | Reddit | Fixed OAuth/token and listing API over HTTPS using private application credentials |
 | Owned LLM Gateway | Authenticated HTTP chat/recovery; owns provider execution, keys and accounting |
 | Telegram and readers | Bot API over HTTPS; acknowledged parts are the application's delivery evidence |
@@ -71,7 +71,10 @@ Model-backed reports deduplicate items within the configured window, require evi
 bounded candidate batches, apply deterministic impact gates, consolidate events,
 apply caps and summarize only finalists. Schema/ID checks reject missing or
 invented candidate slots. The YouTube branch lists dated uploads newest first
-without hydration or LLM inference. All reports ignore historical delivery data.
+without hydration or LLM inference. The OpenRouter report fetches day/week rankings
+and a public model catalog, keeps the latest `standard` snapshot, and renders the
+top ten per period without LLM inference. All reports ignore historical delivery
+data.
 
 Reports can enable one shared dated-content admission policy. It requires the
 publisher's own date inside the report window, rejects evergreen landing/index

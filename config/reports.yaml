@@ -192,3 +192,12 @@ reports:
   require_dated_content: false
   focus: New video uploads from the configured YouTube channels
   enabled: true
+
+- id: openrouter_rankings
+  title: OpenRouter Model Rankings
+  report_kind: openrouter_rankings
+  slots:
+  - '19:45'
+  no_llm: true
+  focus: Daily and weekly OpenRouter public model-usage leaderboards
+  enabled: true
