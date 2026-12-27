@@ -81,8 +81,10 @@ its upload-date window.
 `openrouter_rankings` is a deterministic `report_kind` with no configured source
 IDs. It fetches the public daily and weekly rankings JSON endpoints and the public
 model catalog, filters to the latest bucket's `standard` rows, and reports ten
-models per period. A missing or unavailable catalog name falls back to the model
-permaslug; day/week endpoint failures fail the run rather than produce a partial
+models per period. Names resolve by exact permaslug, then dated `-MMDD` catalog
+ID, then undated base ID; a missing or unavailable name falls back to the full
+permaslug. Different permaslugs with the same name are disambiguated within each
+period. Day/week endpoint failures fail the run rather than produce a partial
 success. The source `date` strings are retained verbatim as snapshot labels.
 
 `AI_DASH_HOME` locates checkout assets. `config/storage.yaml` configures the private

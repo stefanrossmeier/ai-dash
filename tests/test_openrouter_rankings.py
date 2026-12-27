@@ -12,6 +12,7 @@ from ai_dash.openrouter_rankings import (
     DAY_URL,
     WEEK_URL,
     OpenRouterRankings,
+    _catalog_names,
     _top_ten,
     fetch_rankings,
     format_change,
@@ -59,9 +60,59 @@ def test_real_snapshot_fixtures_are_ranked_and_named(monkeypatch):
     assert rankings.day_snapshot == "2026-12-27 19:00:00"
     assert rankings.week_snapshot == "2026-12-26 00:00:00"
     assert len(rankings.day) == len(rankings.week) == 10
-    assert rankings.week[0].name == "DeepSeek: DeepSeek V4.1 Flash"
+    for section in (rankings.day, rankings.week):
+        names = {row.model_permaslug: row.name for row in section}
+        assert names["deepseek/deepseek-v4.1-flash-20261214"] == (
+            "DeepSeek: DeepSeek V4.1 Flash 1214"
+        )
+        assert names["deepseek/deepseek-v4.1-flash-20261017"] == (
+            "DeepSeek: DeepSeek V4.1 Flash 1017"
+        )
+        assert names["tencent/hy4.1-flash-20261224"] == "Tencent: Hy4.1 flash"
+        assert len(set(names.values())) == len(names)
     assert rankings.week[0].tokens == 110227319366779
     assert rankings.week[0].change == 0.12157961074322035
+
+
+def test_name_resolution_precedence_and_collision_disambiguation():
+    slugs = [
+        "a/model-20261214",
+        "a/model-20261017",
+        "b/model-20261214",
+        "c/other",
+        "d/missing-20260101",
+        "e/exact-20261214",
+    ]
+    names = {
+        "a/model": "Shared",
+        "b/model": "Shared",
+        "c/other": "Shared (2026-12-14)",
+        "e/exact-20261214": "Exact",
+        "e/exact-1214": "Short",
+        "e/exact": "Base",
+    }
+    payload = {
+        "data": [
+            {
+                "date": "2026-12-27 00:00:00",
+                "variant": "standard",
+                "model_permaslug": slug,
+                "rankingMetricValue": 10 - index,
+            }
+            for index, slug in enumerate(slugs)
+        ]
+    }
+
+    _, entries = _top_ten(payload, names)
+    resolved = {entry.model_permaslug: entry.name for entry in entries}
+
+    assert resolved["a/model-20261214"] == "Shared (a/model-20261214)"
+    assert resolved["a/model-20261017"] == "Shared (2026-10-17)"
+    assert resolved["b/model-20261214"] == "Shared (b/model-20261214)"
+    assert resolved["c/other"] == "Shared (2026-12-14)"
+    assert resolved["d/missing-20260101"] == "d/missing-20260101"
+    assert resolved["e/exact-20261214"] == "Exact"
+    assert len(set(resolved.values())) == len(resolved)
 
 
 def test_catalog_failure_keeps_report_and_falls_back_to_slug(monkeypatch):
@@ -122,8 +173,9 @@ def test_latest_bucket_uses_standard_only_and_sorts_before_limiting():
 def test_data_report_build_render_and_review_keep_snapshot_dates(monkeypatch, tmp_path):
     from ai_dash import pipeline
 
-    day_snapshot, day = _top_ten(fixture("openrouter_rankings_day.json"), {})
-    week_snapshot, week = _top_ten(fixture("openrouter_rankings_week.json"), {})
+    names = _catalog_names(fixture("openrouter_model_catalog.json"))
+    day_snapshot, day = _top_ten(fixture("openrouter_rankings_day.json"), names)
+    week_snapshot, week = _top_ten(fixture("openrouter_rankings_week.json"), names)
     monkeypatch.setattr(
         pipeline,
         "datetime",
@@ -159,6 +211,8 @@ def test_data_report_build_render_and_review_keep_snapshot_dates(monkeypatch, tm
     assert "week: 2026-12-26 00:00:00" in message
     assert "Top models — today" in message and "Top models — this week" in message
     assert "110.2T tokens · +12.2%" in message
+    assert message.count("DeepSeek: DeepSeek V4.1 Flash 1214") == 2
+    assert message.count("DeepSeek: DeepSeek V4.1 Flash 1017") == 2
     assert message.count("tokens") == 20
     assert "-49.1%" in message and "new" in message
     assert format_tokens(18132177348412) == "18.1T"
