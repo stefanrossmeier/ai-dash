@@ -56,6 +56,49 @@ def _catalog_names(payload: Any) -> dict[str, str]:
     return names
 
 
+def _date_suffix(slug: str) -> re.Match[str] | None:
+    return re.fullmatch(r"(.+)-(20\d{2})(\d{2})(\d{2})", slug)
+
+
+def _model_name(slug: str, names: dict[str, str]) -> str:
+    if slug in names:
+        return names[slug]
+    date = _date_suffix(slug)
+    if date:
+        base, _, month, day = date.groups()
+        return names.get(f"{base}-{month}{day}", names.get(base, slug))
+    return slug
+
+
+def _disambiguate(entries: list[RankingEntry]) -> None:
+    owners: dict[str, set[str]] = {}
+    for entry in entries:
+        owners.setdefault(entry.name, set()).add(entry.model_permaslug)
+
+    # Disambiguate collisions per section, including collisions with existing names.
+    assigned: dict[str, str] = {}
+    for entry in entries:
+        slug = entry.model_permaslug
+        if slug in assigned:
+            entry.name = assigned[slug]
+            continue
+        if len(owners[entry.name]) == 1:
+            continue
+        date = _date_suffix(slug)
+        suffix = f"{date[2]}-{date[3]}-{date[4]}" if date else slug
+        candidate = f"{entry.name} ({suffix})"
+        if candidate in owners and owners[candidate] != {slug}:
+            candidate = f"{entry.name} ({slug})"
+        base = candidate
+        number = 2
+        while candidate in owners and owners[candidate] != {slug}:
+            candidate = f"{base} #{number}"
+            number += 1
+        owners.setdefault(candidate, set()).add(slug)
+        assigned[slug] = candidate
+        entry.name = candidate
+
+
 def _top_ten(payload: Any, names: dict[str, str]) -> tuple[str, list[RankingEntry]]:
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         raise ValueError("OpenRouter rankings have an invalid response")
@@ -99,20 +142,21 @@ def _top_ten(payload: Any, names: dict[str, str]) -> tuple[str, list[RankingEntr
             )
         ):
             raise ValueError("OpenRouter rankings contain invalid model statistics")
-        catalog_id = re.sub(r"-\d{8}$", "", slug)
         ranked.append(
             (
                 tokens,
                 RankingEntry(
                     model_permaslug=slug,
-                    name=names.get(catalog_id, slug),
+                    name=_model_name(slug, names),
                     tokens=tokens,
                     change=change,
                 ),
             )
         )
     ranked.sort(key=lambda row: row[0], reverse=True)
-    return latest_date, [entry for _, entry in ranked[:10]]
+    entries = [entry for _, entry in ranked[:10]]
+    _disambiguate(entries)
+    return latest_date, entries
 
 
 def fetch_rankings() -> tuple[OpenRouterRankings, list[str]]:
