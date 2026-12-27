@@ -1,7 +1,10 @@
 # Reviewed source-export paths. This is intentionally narrower than the checkout.
 .dockerignore
 .env.example
+.github/PULL_REQUEST_POLICY.md
+.github/pull_request_template.md
 .github/workflows/ci.yml
+.github/workflows/pull-request-policy.yml
 .gitignore
 .python-version
 AGENTS.md
